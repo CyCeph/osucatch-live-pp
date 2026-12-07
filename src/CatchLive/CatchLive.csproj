@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>osucatch-live-pp</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Advisories in osu!.Game's transitive dependencies (ImageSharp, AutoMapper); this tool only reads .osu text. -->
+    <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Keep these at the version osu!'s live score processor (ppy/osu-queue-score-statistics) uses, so pp matches osu!. -->
+    <PackageReference Include="ppy.osu.Game" Version="2026.1026.0" />
+    <PackageReference Include="ppy.osu.Game.Rulesets.Catch" Version="2026.1026.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="wwwroot\**" />
+  </ItemGroup>
+
+</Project>

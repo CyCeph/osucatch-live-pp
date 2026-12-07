@@ -1,0 +1,108 @@
+using System.Diagnostics;
+
+namespace CatchLive;
+
+/// <summary>The window that stays open while osu!catch Live PP runs: connection status, the overlay URL, and the overlay settings.</summary>
+internal sealed class MainWindow : Form
+{
+    private readonly Server server;
+    private readonly Settings settings;
+    private readonly Label status = new() { AutoSize = true, Font = new Font(SystemFonts.MessageBoxFont!.FontFamily, 11, FontStyle.Bold), Text = "Starting..." };
+    private readonly Label mapLabel = new() { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = SystemColors.GrayText, Text = "No map yet" };
+
+    public MainWindow(Server server, Settings settings)
+    {
+        this.server = server;
+        this.settings = settings;
+        Text = "osu!catch Live PP";
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        MaximizeBox = false;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        StartPosition = FormStartPosition.CenterScreen;
+        Font = SystemFonts.MessageBoxFont!;
+
+        var root = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Padding = new Padding(16), WrapContents = false };
+        Controls.Add(root);
+        root.Controls.Add(status);
+        root.Controls.Add(mapLabel);
+
+        string url = $"http://localhost:{server.Port}/";
+        root.Controls.Add(heading("Add this as a Browser Source in OBS (470 x 200)"));
+        var urlRow = row();
+        urlRow.Controls.Add(new TextBox { Text = url, ReadOnly = true, Width = 220, TabStop = false });
+        urlRow.Controls.Add(button("Copy", () => Clipboard.SetText(url)));
+        urlRow.Controls.Add(button("Preview", () => Process.Start(new ProcessStartInfo(url + "?demo") { UseShellExecute = true })));
+        root.Controls.Add(urlRow);
+
+        root.Controls.Add(heading("Show"));
+        root.Controls.Add(check("Map title", () => settings.ShowTitle, v => settings.ShowTitle = v));
+        root.Controls.Add(check("Difficulty graph", () => settings.ShowGraph, v => settings.ShowGraph = v));
+        root.Controls.Add(check("Current pp", () => settings.ShowPp, v => settings.ShowPp = v));
+        root.Controls.Add(check("If FC pp", () => settings.ShowFcPp, v => settings.ShowFcPp = v));
+        root.Controls.Add(check("Stars, accuracy, misses, combo", () => settings.ShowStats, v => settings.ShowStats = v));
+
+        root.Controls.Add(heading("Look"));
+        var look = new TableLayoutPanel { ColumnCount = 2, AutoSize = true };
+        var swatch = new Button { Width = 80, Height = 26, FlatStyle = FlatStyle.Flat, BackColor = ColorTranslator.FromHtml(settings.Accent) };
+        swatch.Click += (_, _) =>
+        {
+            using var dialog = new ColorDialog { Color = swatch.BackColor, FullOpen = true };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            swatch.BackColor = dialog.Color;
+            settings.Accent = $"#{dialog.Color.R:x2}{dialog.Color.G:x2}{dialog.Color.B:x2}";
+            changed();
+        };
+        addRow(look, "Accent colour", swatch);
+        addRow(look, "Size (%)", number(50, 300, settings.ScalePercent, v => settings.ScalePercent = v));
+        addRow(look, "Background opacity (%)", number(0, 100, settings.BackgroundOpacity, v => settings.BackgroundOpacity = v));
+        addRow(look, "Port (restart to apply)", number(1024, 65535, settings.Port, v => settings.Port = v, publish: false));
+        root.Controls.Add(look);
+
+        server.StatusChanged += text => ui(() => status.Text = text);
+        server.MapChanged += text => ui(() => mapLabel.Text = text);
+    }
+
+    private void ui(Action action)
+    {
+        if (IsHandleCreated) BeginInvoke(action);
+    }
+
+    private void changed(bool publish = true)
+    {
+        settings.Save();
+        if (publish) server.PublishSettings();
+    }
+
+    private static Label heading(string text) =>
+        new() { Text = text, AutoSize = true, Font = new Font(SystemFonts.MessageBoxFont!, FontStyle.Bold), Margin = new Padding(0, 14, 0, 4) };
+
+    private static FlowLayoutPanel row() => new() { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+
+    private static Button button(string text, Action onClick)
+    {
+        var b = new Button { Text = text, AutoSize = true };
+        b.Click += (_, _) => onClick();
+        return b;
+    }
+
+    private CheckBox check(string text, Func<bool> get, Action<bool> set)
+    {
+        var c = new CheckBox { Text = text, Checked = get(), AutoSize = true };
+        c.CheckedChanged += (_, _) => { set(c.Checked); changed(); };
+        return c;
+    }
+
+    private NumericUpDown number(int min, int max, int value, Action<int> set, bool publish = true)
+    {
+        var n = new NumericUpDown { Minimum = min, Maximum = max, Value = Math.Clamp(value, min, max), Width = 80 };
+        n.ValueChanged += (_, _) => { set((int)n.Value); changed(publish); };
+        return n;
+    }
+
+    private static void addRow(TableLayoutPanel table, string label, Control control)
+    {
+        table.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 16, 6) });
+        table.Controls.Add(control);
+    }
+}

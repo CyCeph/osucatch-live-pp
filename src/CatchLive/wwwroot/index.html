@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>osu!catch Live PP</title>
+<style>
+  :root {
+    --panel: rgba(14, 15, 20, 0.78);
+    --line: rgba(255, 255, 255, 0.08);
+    --text: #f4f5f7;
+    --muted: #9aa0ad;
+    --accent: #7fd4ff;
+    --accent-dim: rgba(127, 212, 255, 0.22);
+    --future: rgba(255, 255, 255, 0.16);
+    --miss: #ff6b7a;
+    --good: #8ee8a6;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: transparent; }
+  body {
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    padding: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .card {
+    width: 440px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px 14px;
+    transition: opacity 0.4s ease;
+  }
+  .card.hidden { opacity: 0; }
+  .map { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .diff { color: var(--muted); font-weight: 400; }
+  .mods { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); flex: none; }
+  .graph { display: block; width: 100%; height: 64px; margin: 10px 0 12px; }
+  .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .pp { font-size: 44px; line-height: 0.9; font-weight: 700; letter-spacing: -0.02em; }
+  .pp small { font-size: 18px; font-weight: 600; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
+  .side { text-align: right; }
+  .fc { font-size: 15px; font-weight: 600; }
+  .fc span { color: var(--muted); font-weight: 400; font-size: 12px; margin-right: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .stats { display: flex; gap: 14px; margin-top: 6px; font-size: 13px; color: var(--muted); justify-content: flex-end; }
+  .stats b { color: var(--text); font-weight: 600; }
+  .stats .miss b { color: var(--miss); }
+  .stats .miss.zero b { color: var(--good); }
+  .off { display: none !important; }
+  .card { transform-origin: top left; }
+</style>
+</head>
+<body>
+<div class="card hidden" id="card">
+  <div class="map" id="mapRow">
+    <div class="title" id="title"></div>
+    <div class="mods" id="mods"></div>
+  </div>
+  <svg class="graph" id="graph" viewBox="0 0 400 64" preserveAspectRatio="none">
+    <defs>
+      <clipPath id="played"><rect id="playedRect" x="0" y="0" width="0" height="64"/></clipPath>
+    </defs>
+    <path id="future" fill="var(--future)"/>
+    <path id="past" fill="var(--accent-dim)" clip-path="url(#played)"/>
+    <path id="pastLine" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke" clip-path="url(#played)"/>
+    <line id="cursor" x1="0" x2="0" y1="0" y2="64" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke" opacity="0"/>
+  </svg>
+  <div class="row">
+    <div class="pp" id="ppBox"><span id="pp">0</span><small>pp</small></div>
+    <div class="side">
+      <div class="fc" id="fcLine"><span id="fcLabel">if FC</span><b id="fcPp">0</b>pp</div>
+      <div class="stats" id="statsRow">
+        <div>&#9733; <b id="stars">0.00</b></div>
+        <div><b id="acc">100.00</b>%</div>
+        <div class="miss zero" id="missBox"><b id="misses">0</b> miss</div>
+        <div><b id="combo">0</b>x</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const W = 400, H = 64;
+let map = null;
+const shown = { pp: 0, fcPp: 0 }, target = { pp: 0, fcPp: 0 };
+
+function graphPath(strains) {
+  if (!strains.length) return '';
+  // A light moving average so single 400ms spikes don't dominate the shape.
+  const s = strains.map((_, i) => {
+    let sum = 0, n = 0;
+    for (let j = Math.max(0, i - 2); j <= Math.min(strains.length - 1, i + 2); j++) { sum += strains[j]; n++; }
+    return sum / n;
+  });
+  const max = Math.max(...s) || 1;
+  const step = W / Math.max(1, s.length - 1);
+  let d = `M0 ${H}`;
+  s.forEach((v, i) => { d += ` L${(i * step).toFixed(1)} ${(H - (v / max) * (H - 4)).toFixed(1)}`; });
+  return d + ` L${W} ${H} Z`;
+}
+
+function graphStart() { return Math.floor(map.firstObjectTime / map.sectionMs) * map.sectionMs; }
+function graphEnd() { return graphStart() + map.sectionMs * Math.max(1, map.strains.length - 1); }
+
+function setMap(m) {
+  map = m;
+  $('title').innerHTML = '';
+  $('title').append(`${m.artist} - ${m.title} `);
+  const diff = document.createElement('span');
+  diff.className = 'diff';
+  diff.textContent = `[${m.version}]`;
+  $('title').append(diff);
+  $('mods').textContent = m.mods === 'NM' ? '' : m.mods;
+  const d = graphPath(m.strains);
+  $('future').setAttribute('d', d);
+  $('past').setAttribute('d', d);
+  $('pastLine').setAttribute('d', d.replace(/^M0 64 L/, 'M').replace(/ L400 64 Z$/, ''));
+  $('card').classList.remove('hidden');
+}
+
+function setProgress(time) {
+  if (!map) return;
+  const f = Math.min(1, Math.max(0, (time - graphStart()) / (graphEnd() - graphStart())));
+  $('playedRect').setAttribute('width', (f * W).toFixed(1));
+  const x = (f * W).toFixed(1);
+  $('cursor').setAttribute('x1', x);
+  $('cursor').setAttribute('x2', x);
+  $('cursor').setAttribute('opacity', f > 0 && f < 1 ? 0.9 : 0);
+}
+
+function setLive(l) {
+  if (!l.connected) { $('card').classList.add('hidden'); return; }
+  if (map) $('card').classList.remove('hidden');
+  const playing = l.status === 'Playing';
+  target.pp = l.pp;
+  target.fcPp = l.fcPp;
+  $('fcLabel').textContent = playing ? 'if FC' : 'SS';
+  $('stars').textContent = (playing && l.stars > 0 ? l.stars : map?.stars ?? 0).toFixed(2);
+  $('acc').textContent = l.accuracy.toFixed(2);
+  $('misses').textContent = l.misses;
+  $('missBox').classList.toggle('zero', l.misses === 0);
+  $('combo').textContent = l.combo;
+  setProgress(playing ? l.time : 0);
+}
+
+function setSettings(st) {
+  const root = document.documentElement.style;
+  root.setProperty('--accent', st.accent);
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(st.accent.slice(i, i + 2), 16));
+  root.setProperty('--accent-dim', `rgba(${r}, ${g}, ${b}, 0.22)`);
+  root.setProperty('--panel', `rgba(14, 15, 20, ${st.backgroundOpacity / 100})`);
+  $('card').style.borderColor = st.backgroundOpacity === 0 ? 'transparent' : '';
+  $('card').style.transform = `scale(${st.scalePercent / 100})`;
+  $('mapRow').classList.toggle('off', !st.showTitle);
+  $('graph').classList.toggle('off', !st.showGraph);
+  $('ppBox').classList.toggle('off', !st.showPp);
+  $('fcLine').classList.toggle('off', !st.showFcPp);
+  $('statsRow').classList.toggle('off', !st.showStats);
+}
+
+function tick() {
+  for (const k of ['pp', 'fcPp']) {
+    shown[k] += (target[k] - shown[k]) * 0.25;
+    if (Math.abs(target[k] - shown[k]) < 0.05) shown[k] = target[k];
+  }
+  $('pp').textContent = Math.round(shown.pp);
+  $('fcPp').textContent = Math.round(shown.fcPp);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'settings') setSettings(msg);
+    else if (msg.type === 'map') setMap(msg);
+    else if (msg.type === 'live' && !demo) setLive(msg);
+  };
+  ws.onclose = () => setTimeout(connect, 1000);
+}
+
+// ?demo plays a pretend run over the current map, to set the overlay up in OBS without playing.
+const demo = new URLSearchParams(location.search).has('demo');
+if (demo) {
+  let t0 = performance.now();
+  setInterval(() => {
+    if (!map) return;
+    const span = graphEnd() - graphStart();
+    const f = ((performance.now() - t0) / 20000) % 1;
+    const misses = f > 0.62 ? 2 : f > 0.35 ? 1 : 0;
+    setLive({ connected: true, status: 'Playing', time: graphStart() + f * span, pp: map.ssPp * Math.pow(f, 1.6) * (misses ? 0.93 : 1),
+      fcPp: map.ssPp * 0.985, stars: map.stars * Math.min(1, 0.6 + f), accuracy: 99.6 - misses * 0.4, misses, combo: Math.round(map.maxCombo * f) % 700 });
+  }, 100);
+}
+connect();
+</script>
+</body>
+</html>
