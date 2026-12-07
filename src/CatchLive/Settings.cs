@@ -6,6 +6,8 @@ namespace CatchLive;
 public sealed class Settings
 {
     public int Port { get; set; } = 24051;
+    /// <summary>"default", or "track": the look of track.cyceph.xyz's own stream overlay.</summary>
+    public string Theme { get; set; } = "default";
     public bool ShowTitle { get; set; } = true;
     public bool ShowGraph { get; set; } = true;
     public bool ShowPp { get; set; } = true;
@@ -14,6 +16,13 @@ public sealed class Settings
     public string Accent { get; set; } = "#7fd4ff";
     public int ScalePercent { get; set; } = 100;
     public int BackgroundOpacity { get; set; } = 78;
+
+    /// <summary>Theme ids, names shown in the window, and the accent and opacity each starts with.</summary>
+    public static readonly (string Id, string Name, string Accent, int Opacity)[] Themes =
+    [
+        ("default", "Default", "#7fd4ff", 78),
+        ("track", "track.cyceph.xyz", "#ffd700", 90),
+    ];
 
     private static readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "osucatch-live-pp", "settings.json");
     private static readonly JsonSerializerOptions json = new() { WriteIndented = true };

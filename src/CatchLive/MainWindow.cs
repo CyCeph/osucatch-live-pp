@@ -53,9 +53,25 @@ internal sealed class MainWindow : Form
             settings.Accent = $"#{dialog.Color.R:x2}{dialog.Color.G:x2}{dialog.Color.B:x2}";
             changed();
         };
+        var opacity = number(0, 100, settings.BackgroundOpacity, v => settings.BackgroundOpacity = v);
+        var theme = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
+        foreach (var t in Settings.Themes) theme.Items.Add(t.Name);
+        theme.SelectedIndex = Math.Max(0, Array.FindIndex(Settings.Themes, t => t.Id == settings.Theme));
+        theme.SelectedIndexChanged += (_, _) =>
+        {
+            var t = Settings.Themes[theme.SelectedIndex];
+            if (t.Id == settings.Theme) return;
+            // Picking a theme also resets the accent and opacity to the theme's own; both can be changed after.
+            settings.Theme = t.Id;
+            settings.Accent = t.Accent;
+            swatch.BackColor = ColorTranslator.FromHtml(t.Accent);
+            opacity.Value = t.Opacity;
+            changed();
+        };
+        addRow(look, "Theme", theme);
         addRow(look, "Accent colour", swatch);
         addRow(look, "Size (%)", number(50, 300, settings.ScalePercent, v => settings.ScalePercent = v));
-        addRow(look, "Background opacity (%)", number(0, 100, settings.BackgroundOpacity, v => settings.BackgroundOpacity = v));
+        addRow(look, "Background opacity (%)", opacity);
         addRow(look, "Port (restart to apply)", number(1024, 65535, settings.Port, v => settings.Port = v, publish: false));
         root.Controls.Add(look);
 

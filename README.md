@@ -10,6 +10,10 @@ Live pp for osu!catch, as an OBS overlay. It runs on your PC while you play and 
 
 ![The app window](docs/window.png)
 
+Two themes, picked in the app window: Default, and track.cyceph.xyz (gold accent, Exo font).
+
+![Default theme](docs/theme-default.png) ![track.cyceph.xyz theme](docs/theme-track.png)
+
 The pp comes from osu!'s own osu!catch difficulty and performance calculators (the `ppy.osu.Game.Rulesets.Catch` package), pinned to the version osu!'s live servers use. That's what makes it match the pp osu! gives you, including catch changes that other pp calculators don't have yet.
 
 Checked against 45 real scores (FCs and plays with up to 11 misses, NM and HR): all within 0.01% of osu!'s pp, most within 0.0002%.

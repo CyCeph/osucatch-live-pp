@@ -202,6 +202,7 @@ internal sealed class Server(Settings settings)
         lastSettings = JsonSerializer.Serialize(new
         {
             type = "settings",
+            settings.Theme,
             settings.ShowTitle,
             settings.ShowGraph,
             settings.ShowPp,
