@@ -1,11 +1,13 @@
 # Builds a release's downloads: the app (osucatch-live-pp.zip) and one calculator per proposed
 # pp rework (rework-<id>.zip, downloaded by the app when a player picks that rework in PP mode).
-# Runs when a release is published; run it by hand to only build (artifacts, no upload).
+# Runs when a release is published. A push to any other branch than main only builds (artifacts, no upload).
 name: Release
 
 on:
   release:
     types: [published]
+  push:
+    branches-ignore: [main]
   workflow_dispatch:
 
 permissions:
