@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>osu!catch Live PP</title>
+<script>
+  // OBS's browser source has window.obsstudio (and "OBS" in its user agent); anywhere else, the
+  // see-through page would show the browser's white, so it gets a dark background instead.
+  if (!window.obsstudio && !/OBS/.test(navigator.userAgent)) document.documentElement.classList.add('browser');
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo:wght@400;500;600;700&display=swap">
@@ -30,6 +35,9 @@
   body.track .pp { letter-spacing: 0; }
   * { box-sizing: border-box; margin: 0; }
   html, body { background: transparent; }
+  html.browser, html.browser body { background: #0b0c10; min-height: 100%; }
+  html.browser body.track { background: #121214; }
+  html.browser:has(body.track) { background: #121214; }
   body {
     font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
     color: var(--text);
