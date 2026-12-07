@@ -1,0 +1,81 @@
+# Builds a release's downloads: the app (osucatch-live-pp.zip) and one calculator per proposed
+# pp rework (rework-<id>.zip, downloaded by the app when a player picks that rework in PP mode).
+# Runs when a release is published. A push to any other branch than main only builds (artifacts, no upload).
+name: Release
+
+on:
+  release:
+    types: [published]
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: pwsh
+        run: |
+          $version = if ($env:TAG) { $env:TAG.TrimStart('v') } else { '0.0.0' }
+          dotnet publish src/CatchLive -c Release -r win-x64 --self-contained -p:Version=$version -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+          Compress-Archive publish/osucatch-live-pp.exe osucatch-live-pp.zip
+      - name: Upload to the release
+        if: env.TAG != ''
+        run: gh release upload "$env:TAG" osucatch-live-pp.zip --clobber
+      - uses: actions/upload-artifact@v4
+        if: env.TAG == ''
+        with:
+          name: osucatch-live-pp
+          path: osucatch-live-pp.zip
+
+  rework:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # Keep in step with Reworks.All in src/CatchLive/Reworks.cs.
+      matrix:
+        include:
+          - { id: trig0n-rework, repo: https://github.com/vernonlim/osu, branch: autobalancer/trig0n-rework-dev }
+          - { id: harmonic-weighting, repo: https://github.com/trig0n03/osu, branch: harmonic-weighting }
+          - { id: edge-dash, repo: https://github.com/trig0n03/osu, branch: Edge-dash-rework }
+          - { id: visual-changes, repo: https://github.com/trig0n03/osu, branch: Visual-changes-rework }
+          - { id: pp-before-may2020, repo: https://github.com/wulpine/osu, branch: pp-before-may2020 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+      - name: Get the fork
+        run: git clone --depth 1 --branch "${{ matrix.branch }}" "${{ matrix.repo }}" fork
+      - name: Build
+        run: dotnet build src/Rework -c Release -p:OsuRepo="$GITHUB_WORKSPACE/fork" -o out
+      # Only the rework's own osu! code ships; everything else is shared with the app.
+      - name: Pack
+        run: |
+          mkdir pack
+          cp out/osucatch-live-pp-rework.dll out/osu.Game.dll out/osu.Game.Rulesets.Catch.dll out/osu.Framework.dll pack/
+          (cd pack && zip -9 "../rework-${{ matrix.id }}.zip" *)
+          ls -la "rework-${{ matrix.id }}.zip"
+      - name: Upload to the release
+        if: env.TAG != ''
+        run: gh release upload "$TAG" "rework-${{ matrix.id }}.zip" --clobber
+      - uses: actions/upload-artifact@v4
+        if: env.TAG == ''
+        with:
+          name: rework-${{ matrix.id }}
+          path: rework-${{ matrix.id }}.zip
