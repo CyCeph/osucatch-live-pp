@@ -28,7 +28,7 @@ internal sealed class MainWindow : Form
         root.Controls.Add(mapLabel);
 
         string url = $"http://localhost:{server.Port}/";
-        root.Controls.Add(heading("Add this as a Browser Source in OBS (470 x 240)"));
+        root.Controls.Add(heading("Add this as a Browser Source in OBS (470 x 200)"));
         var urlRow = row();
         urlRow.Controls.Add(new TextBox { Text = url, ReadOnly = true, Width = 220, TabStop = false });
         urlRow.Controls.Add(button("Copy", () => Clipboard.SetText(url)));

@@ -61,7 +61,8 @@
   .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
   .pp { font-size: 44px; line-height: 0.9; font-weight: 700; letter-spacing: -0.02em; }
   .pp small { font-size: 18px; font-weight: 600; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
-  .side { text-align: right; }
+  .side { text-align: right; min-width: 0; }
+  .topline { display: flex; justify-content: flex-end; align-items: baseline; gap: 12px; min-height: 18px; }
   .fc { font-size: 15px; font-weight: 600; }
   .fc span { color: var(--muted); font-weight: 400; font-size: 12px; margin-right: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
   .stats { display: flex; gap: 14px; margin-top: 6px; font-size: 13px; color: var(--muted); justify-content: flex-end; }
@@ -69,13 +70,13 @@
   .stats .miss b { color: var(--miss); }
   .stats .miss.zero b { color: var(--good); }
   .off { display: none !important; }
+  /* Shown beside the pp whenever it isn't live pp. Quiet on purpose, but always there. */
   .rework {
-    margin-top: 8px; padding: 3px 8px; border-radius: 6px; width: fit-content; max-width: 100%;
-    font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
-    color: #1a1407; background: #ffb347;
+    min-width: 0; font-size: 12px; color: var(--muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .rework.failed { color: var(--text); background: rgba(255, 107, 122, 0.35); }
+  .rework b { color: var(--text); font-weight: 600; }
+  .rework.failed { color: var(--miss); }
   .card { transform-origin: top left; }
 </style>
 </head>
@@ -85,7 +86,6 @@
     <div class="title" id="title"></div>
     <div class="mods" id="mods"></div>
   </div>
-  <div class="rework off" id="rework"></div>
   <svg class="graph" id="graph" viewBox="0 0 400 64" preserveAspectRatio="none">
     <defs>
       <clipPath id="played"><rect id="playedRect" x="0" y="0" width="0" height="64"/></clipPath>
@@ -98,7 +98,10 @@
   <div class="row">
     <div class="pp" id="ppBox"><span id="pp">0</span><small>pp</small></div>
     <div class="side">
+      <div class="topline">
+      <div class="rework off" id="rework"></div>
       <div class="fc" id="fcLine"><span id="fcLabel">if FC</span><b id="fcPp">0</b>pp</div>
+      </div>
       <div class="stats" id="statsRow">
         <div>&#9733; <b id="stars">0.00</b></div>
         <div><b id="acc">100.00</b>%</div>
@@ -145,8 +148,13 @@ function setMap(m) {
   const tag = $('rework');
   tag.classList.toggle('off', !m.rework && !m.reworkFailed);
   tag.classList.toggle('failed', !!m.reworkFailed);
-  tag.textContent = m.rework ? `Proposed pp, not live: ${m.rework}` : m.reworkFailed ? 'Rework failed on this map: showing live pp' : '';
-  tag.title = tag.textContent;
+  tag.replaceChildren();
+  if (m.rework) {
+    tag.append('proposed: ');
+    const name = document.createElement('b');
+    name.textContent = m.rework;
+    tag.append(name);
+  } else if (m.reworkFailed) tag.textContent = 'rework failed, live pp';
   const d = graphPath(m.strains);
   $('future').setAttribute('d', d);
   $('past').setAttribute('d', d);

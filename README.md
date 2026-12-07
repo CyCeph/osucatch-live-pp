@@ -22,13 +22,13 @@ Checked against 45 real scores (FCs and plays with up to 11 misses, NM and HR): 
 
 1. Download `osucatch-live-pp.zip` from Releases and unzip it anywhere.
 2. Start osu!, then `osucatch-live-pp.exe`.
-3. In OBS, add a Browser Source with the URL shown in the window (`http://localhost:24051/`, size 470 x 240). The window also has the overlay settings: what to show, accent colour, size, background opacity and port.
+3. In OBS, add a Browser Source with the URL shown in the window (`http://localhost:24051/`, size 470 x 200). The window also has the overlay settings: what to show, accent colour, size, background opacity and port.
 
 `http://localhost:24051/?demo` (the Preview button) plays a pretend run over the selected map, for setting the source up without playing.
 
 ## PP mode: proposed reworks
 
-The window's PP mode can switch the overlay from live pp to a proposed osu!catch pp rework, the same list as the Fruitino Discord bot: trig0n's catch rework, harmonic weighting, trig0n's edge dash and visual changes reworks, and osu!catch pp as it was before May 2020. A rework's calculator (about 4 MB) is downloaded from this release the first time you pick it, after asking. The overlay always labels rework numbers as proposed, not live pp. The difficulty graph stays live.
+The window's PP mode can switch the overlay from live pp to a proposed osu!catch pp rework, the same list as the Fruitino Discord bot: trig0n's catch rework, harmonic weighting, trig0n's edge dash and visual changes reworks, and osu!catch pp as it was before May 2020. A rework's calculator (about 4 MB) is downloaded from this release the first time you pick it, after asking. The overlay always marks rework numbers with a small "proposed: <rework>" next to the if-FC pp. The difficulty graph stays live.
 
 GitHub Actions builds each rework's calculator from its osu! fork for every release (`.github/workflows/release.yml`, `src/Rework`).
 

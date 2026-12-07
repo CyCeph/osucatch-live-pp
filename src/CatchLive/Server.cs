@@ -214,7 +214,7 @@ internal sealed class Server(Settings settings)
             stars = reworkMap?.Stars ?? map.Full.StarRating,
             ssPp = reworkMap?.SsPp ?? map.SsPp,
             // Shown on the overlay whenever the numbers aren't live pp, so nobody mistakes them for it.
-            rework = reworkMap?.Calculator.Rework.Description,
+            rework = reworkMap?.Calculator.Rework.ShortName,
             reworkFailed,
             maxCombo = map.Full.MaxCombo,
             map.FirstObjectTime,

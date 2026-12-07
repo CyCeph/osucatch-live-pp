@@ -5,7 +5,7 @@ using System.Runtime.Loader;
 namespace CatchLive;
 
 /// <summary>A proposed osu!catch pp rework: an osu! fork whose catch calculator PP mode can use instead of live pp.</summary>
-public sealed record Rework(string Id, string Description, string Repo, string Branch);
+public sealed record Rework(string Id, string ShortName, string Description, string Repo, string Branch);
 
 /// <summary>
 /// The reworks PP mode offers (the same list as the Fruitino Discord bot). Each one's calculator is
@@ -16,11 +16,11 @@ public static class Reworks
 {
     public static readonly Rework[] All =
     [
-        new("trig0n-rework", "trig0n's catch rework", "https://github.com/vernonlim/osu", "autobalancer/trig0n-rework-dev"),
-        new("harmonic-weighting", "Harmonic weighting (confirmed, live ~January)", "https://github.com/trig0n03/osu", "harmonic-weighting"),
-        new("edge-dash", "trig0n's edge dash rework (unconfirmed)", "https://github.com/trig0n03/osu", "Edge-dash-rework"),
-        new("visual-changes", "trig0n's visual changes rework (unconfirmed)", "https://github.com/trig0n03/osu", "Visual-changes-rework"),
-        new("pp-before-may2020", "osu!catch pp as it was before May 2020", "https://github.com/wulpine/osu", "pp-before-may2020"),
+        new("trig0n-rework", "trig0n rework", "trig0n's catch rework", "https://github.com/vernonlim/osu", "autobalancer/trig0n-rework-dev"),
+        new("harmonic-weighting", "Harmonic weighting", "Harmonic weighting (confirmed, live ~January)", "https://github.com/trig0n03/osu", "harmonic-weighting"),
+        new("edge-dash", "Edge dash", "trig0n's edge dash rework (unconfirmed)", "https://github.com/trig0n03/osu", "Edge-dash-rework"),
+        new("visual-changes", "Visual changes", "trig0n's visual changes rework (unconfirmed)", "https://github.com/trig0n03/osu", "Visual-changes-rework"),
+        new("pp-before-may2020", "Pre-May 2020", "osu!catch pp as it was before May 2020", "https://github.com/wulpine/osu", "pp-before-may2020"),
     ];
 
     public static Rework? Find(string id) => All.FirstOrDefault(r => r.Id == id);
