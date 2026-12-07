@@ -22,6 +22,16 @@ internal sealed class Server(Settings settings)
     private static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> clients = new();
     private volatile string? lastMap, lastLive, lastSettings;
+    private volatile ReworkCalculator? rework;
+    private volatile bool reload;
+
+    /// <summary>Switches PP mode: a rework's calculator, or null for live pp. The current map is recalculated.</summary>
+    public void SetRework(ReworkCalculator? calculator)
+    {
+        rework = calculator;
+        reload = true;
+    }
+
 
     public async Task Run()
     {
@@ -101,8 +111,9 @@ internal sealed class Server(Settings settings)
     {
         using var reader = new StableReader();
         string? mapKey = null;
-        Task<MapPp>? loading = null;
+        Task<(MapPp Live, ReworkMap? Rework, string? ReworkError)>? loading = null;
         MapPp? map = null;
+        ReworkMap? reworkMap = null;
         bool? wasConnected = null;
 
         while (true)
@@ -132,24 +143,38 @@ internal sealed class Server(Settings settings)
 
             string modKey = StableReader.ModKey(state.Mods);
             string key = $"{state.Md5}|{modKey}";
-            if (key != mapKey && state.OsuFile != null && File.Exists(state.OsuFile))
+            if ((key != mapKey || reload) && state.OsuFile != null && File.Exists(state.OsuFile))
             {
                 mapKey = key;
+                reload = false;
                 string file = state.OsuFile;
-                loading = Task.Run(() => new MapPp(File.ReadAllText(file), MapPp.ParseMods(modKey)));
+                var calculator = rework;
+                loading = Task.Run(() =>
+                {
+                    string content = File.ReadAllText(file);
+                    var live = new MapPp(content, MapPp.ParseMods(modKey));
+                    if (calculator == null) return (live, (ReworkMap?)null, (string?)null);
+                    // A rework that can't calculate this map falls back to live pp, with a note.
+                    try { return (live, calculator.Load(content, modKey), null); }
+                    catch (Exception e) { return (live, null, e.Message); }
+                });
             }
             if (loading is { IsCompleted: true })
             {
                 if (loading.IsCompletedSuccessfully)
                 {
-                    map = loading.Result;
-                    publishMap(map, modKey, state.BeatmapId);
-                    MapChanged?.Invoke($"{map.Artist} - {map.Title} [{map.Version}] {(modKey == "NM" ? "" : "+" + modKey)}  {map.Full.StarRating:F2}★  SS {map.SsPp:F0}pp");
+                    (map, reworkMap, string? reworkError) = loading.Result;
+                    publishMap(map, reworkMap, reworkError != null, modKey, state.BeatmapId);
+                    double stars = reworkMap?.Stars ?? map.Full.StarRating, ss = reworkMap?.SsPp ?? map.SsPp;
+                    MapChanged?.Invoke($"{map.Artist} - {map.Title} [{map.Version}] {(modKey == "NM" ? "" : "+" + modKey)}  {stars:F2}★  SS {ss:F0}pp"
+                        + (reworkMap != null ? "  (proposed rework pp)" : "")
+                        + (reworkError != null ? $"\nThe rework can't calculate this map ({reworkError}); showing live pp." : ""));
                 }
                 else
                 {
                     MapChanged?.Invoke($"Can't calculate this map: {loading.Exception?.InnerException?.Message}");
                     map = null;
+                    reworkMap = null;
                 }
                 loading = null;
             }
@@ -157,7 +182,7 @@ internal sealed class Server(Settings settings)
 
             var hits = state.Hits;
             bool playing = state.Status == OsuStatus.Playing && hits != null;
-            var live = playing ? map.Update(hits!.Value) : null;
+            var live = playing ? (reworkMap != null ? reworkMap.Update(hits!.Value) : map.Update(hits!.Value)) : null;
             publishLive(new
             {
                 type = "live",
@@ -165,7 +190,7 @@ internal sealed class Server(Settings settings)
                 status = state.Status.ToString(),
                 time = state.PlayTime,
                 pp = live?.Pp ?? 0,
-                fcPp = live?.FcPp ?? map.SsPp,
+                fcPp = live?.FcPp ?? reworkMap?.SsPp ?? map.SsPp,
                 stars = live?.Stars ?? 0,
                 accuracy = (live?.Accuracy ?? 1) * 100,
                 misses = playing ? hits!.Value.Misses : 0,
@@ -175,7 +200,7 @@ internal sealed class Server(Settings settings)
         }
     }
 
-    private void publishMap(MapPp map, string modKey, int beatmapId)
+    private void publishMap(MapPp map, ReworkMap? reworkMap, bool reworkFailed, string modKey, int beatmapId)
     {
         lastMap = JsonSerializer.Serialize(new
         {
@@ -186,8 +211,11 @@ internal sealed class Server(Settings settings)
             map.Version,
             map.Creator,
             mods = modKey,
-            stars = map.Full.StarRating,
-            ssPp = map.SsPp,
+            stars = reworkMap?.Stars ?? map.Full.StarRating,
+            ssPp = reworkMap?.SsPp ?? map.SsPp,
+            // Shown on the overlay whenever the numbers aren't live pp, so nobody mistakes them for it.
+            rework = reworkMap?.Calculator.Rework.Description,
+            reworkFailed,
             maxCombo = map.Full.MaxCombo,
             map.FirstObjectTime,
             map.LastObjectTime,

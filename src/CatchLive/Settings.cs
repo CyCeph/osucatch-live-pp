@@ -8,6 +8,8 @@ public sealed class Settings
     public int Port { get; set; } = 24051;
     /// <summary>"default", or "track": the look of track.cyceph.xyz's own stream overlay.</summary>
     public string Theme { get; set; } = "default";
+    /// <summary>"live", or a rework id from <see cref="Reworks.All"/>.</summary>
+    public string PpMode { get; set; } = "live";
     public bool ShowTitle { get; set; } = true;
     public bool ShowGraph { get; set; } = true;
     public bool ShowPp { get; set; } = true;

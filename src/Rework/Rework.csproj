@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    One rework's catch calculator, loaded by the app at runtime when a player picks that rework
+    in PP mode. GitHub Actions builds it once per rework with -p:OsuRepo=<that osu! fork>
+    (.github/workflows/release.yml); without OsuRepo it builds against live osu!, for testing the loader.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>osucatch-live-pp-rework</AssemblyName>
+    <RootNamespace>CatchLive</RootNamespace>
+    <DefineConstants>$(DefineConstants);REWORK</DefineConstants>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\CatchLive\PpEngine.cs" Link="PpEngine.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(OsuRepo)' == ''">
+    <PackageReference Include="ppy.osu.Game" Version="2026.1026.0" />
+    <PackageReference Include="ppy.osu.Game.Rulesets.Catch" Version="2026.1026.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OsuRepo)' != ''">
+    <ProjectReference Include="$(OsuRepo)/osu.Game.Rulesets.Catch/osu.Game.Rulesets.Catch.csproj" />
+  </ItemGroup>
+
+</Project>

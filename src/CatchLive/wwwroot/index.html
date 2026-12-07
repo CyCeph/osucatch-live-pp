@@ -69,6 +69,13 @@
   .stats .miss b { color: var(--miss); }
   .stats .miss.zero b { color: var(--good); }
   .off { display: none !important; }
+  .rework {
+    margin-top: 8px; padding: 3px 8px; border-radius: 6px; width: fit-content; max-width: 100%;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+    color: #1a1407; background: #ffb347;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rework.failed { color: var(--text); background: rgba(255, 107, 122, 0.35); }
   .card { transform-origin: top left; }
 </style>
 </head>
@@ -78,6 +85,7 @@
     <div class="title" id="title"></div>
     <div class="mods" id="mods"></div>
   </div>
+  <div class="rework off" id="rework"></div>
   <svg class="graph" id="graph" viewBox="0 0 400 64" preserveAspectRatio="none">
     <defs>
       <clipPath id="played"><rect id="playedRect" x="0" y="0" width="0" height="64"/></clipPath>
@@ -133,6 +141,12 @@ function setMap(m) {
   diff.textContent = `[${m.version}]`;
   $('title').append(diff);
   $('mods').textContent = m.mods === 'NM' ? '' : m.mods;
+  // Rework numbers are always labelled, whatever the show settings, so they can't pass for real pp.
+  const tag = $('rework');
+  tag.classList.toggle('off', !m.rework && !m.reworkFailed);
+  tag.classList.toggle('failed', !!m.reworkFailed);
+  tag.textContent = m.rework ? `Proposed pp, not live: ${m.rework}` : m.reworkFailed ? 'Rework failed on this map: showing live pp' : '';
+  tag.title = tag.textContent;
   const d = graphPath(m.strains);
   $('future').setAttribute('d', d);
   $('past').setAttribute('d', d);

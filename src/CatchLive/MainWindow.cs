@@ -28,7 +28,7 @@ internal sealed class MainWindow : Form
         root.Controls.Add(mapLabel);
 
         string url = $"http://localhost:{server.Port}/";
-        root.Controls.Add(heading("Add this as a Browser Source in OBS (470 x 200)"));
+        root.Controls.Add(heading("Add this as a Browser Source in OBS (470 x 240)"));
         var urlRow = row();
         urlRow.Controls.Add(new TextBox { Text = url, ReadOnly = true, Width = 220, TabStop = false });
         urlRow.Controls.Add(button("Copy", () => Clipboard.SetText(url)));
@@ -41,6 +41,14 @@ internal sealed class MainWindow : Form
         root.Controls.Add(check("Current pp", () => settings.ShowPp, v => settings.ShowPp = v));
         root.Controls.Add(check("If FC pp", () => settings.ShowFcPp, v => settings.ShowFcPp = v));
         root.Controls.Add(check("Stars, accuracy, misses, combo", () => settings.ShowStats, v => settings.ShowStats = v));
+
+        root.Controls.Add(heading("PP mode"));
+        root.Controls.Add(ppModeBox());
+        root.Controls.Add(new Label
+        {
+            Text = "Reworks are proposals, not real pp. The overlay labels them so viewers can tell.",
+            AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = SystemColors.GrayText,
+        });
 
         root.Controls.Add(heading("Look"));
         var look = new TableLayoutPanel { ColumnCount = 2, AutoSize = true };
@@ -75,8 +83,116 @@ internal sealed class MainWindow : Form
         addRow(look, "Port (restart to apply)", number(1024, 65535, settings.Port, v => settings.Port = v, publish: false));
         root.Controls.Add(look);
 
-        server.StatusChanged += text => ui(() => status.Text = text);
+        server.StatusChanged += text => ui(() => status.Text = lastStatus = text);
         server.MapChanged += text => ui(() => mapLabel.Text = text);
+    }
+
+    private readonly Dictionary<string, ReworkCalculator> loadedReworks = new();
+    private string lastStatus = "Starting...";
+
+    private ComboBox ppModeBox()
+    {
+        var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 400 };
+        box.Items.Add("Live (osu!'s current pp)");
+        foreach (var r in Reworks.All) box.Items.Add($"Proposed: {r.Description}");
+
+        int current = 0;
+        var saved = Reworks.Find(settings.PpMode);
+        if (saved != null && Reworks.IsDownloaded(saved) && tryLoad(saved) is { } calc)
+        {
+            server.SetRework(calc);
+            current = Array.IndexOf(Reworks.All, saved) + 1;
+        }
+        else if (settings.PpMode != "live")
+        {
+            settings.PpMode = "live";
+            settings.Save();
+        }
+        box.SelectedIndex = current;
+
+        bool busy = false;
+        box.SelectedIndexChanged += async (_, _) =>
+        {
+            if (busy || box.SelectedIndex == current) return;
+            busy = true;
+            box.Enabled = false;
+            try
+            {
+                if (box.SelectedIndex == 0)
+                {
+                    server.SetRework(null);
+                    settings.PpMode = "live";
+                }
+                else
+                {
+                    var rework = Reworks.All[box.SelectedIndex - 1];
+                    if (!Reworks.IsDownloaded(rework) && !await download(rework))
+                    {
+                        box.SelectedIndex = current;
+                        return;
+                    }
+                    if (tryLoad(rework) is not { } calc)
+                    {
+                        box.SelectedIndex = current;
+                        return;
+                    }
+                    server.SetRework(calc);
+                    settings.PpMode = rework.Id;
+                }
+                current = box.SelectedIndex;
+                changed(publish: false);
+            }
+            finally
+            {
+                box.Enabled = true;
+                busy = false;
+            }
+        };
+        return box;
+    }
+
+    private async Task<bool> download(Rework rework)
+    {
+        status.Text = "Checking the download...";
+        long? size = await Reworks.DownloadSize(rework);
+        status.Text = lastStatus;
+        if (size == null)
+        {
+            MessageBox.Show(this, $"The calculator for \"{rework.Description}\" can't be downloaded right now. Check your internet connection, or it may not be built for version {Reworks.AppVersion} yet.",
+                "osu!catch Live PP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+        var answer = MessageBox.Show(this,
+            $"Download the calculator for \"{rework.Description}\" ({size.Value / 1048576.0:F1} MB) from this app's GitHub release?\n\nIt's a proposed pp rework, not osu!'s real pp.",
+            "osu!catch Live PP", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer != DialogResult.Yes) return false;
+
+        status.Text = "Downloading...";
+        try
+        {
+            await Reworks.Download(rework);
+            return true;
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(this, $"The download failed: {e.Message}", "osu!catch Live PP", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+        finally { status.Text = lastStatus; }
+    }
+
+    private ReworkCalculator? tryLoad(Rework rework)
+    {
+        if (loadedReworks.TryGetValue(rework.Id, out var loaded)) return loaded;
+        try
+        {
+            return loadedReworks[rework.Id] = new ReworkCalculator(rework, Reworks.Folder(rework));
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(this, $"The calculator for \"{rework.Description}\" can't be loaded: {e.Message}", "osu!catch Live PP", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return null;
+        }
     }
 
     private void ui(Action action)
