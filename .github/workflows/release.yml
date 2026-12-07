@@ -9,12 +9,16 @@ on:
   push:
     branches-ignore: [main]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to upload to (empty to only build)
+        required: false
 
 permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.release.tag_name }}
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
   GH_TOKEN: ${{ github.token }}
 
 jobs:
