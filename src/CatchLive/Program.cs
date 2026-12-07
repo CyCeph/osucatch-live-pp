@@ -20,6 +20,17 @@ internal static class Program
             return 0;
         }
 
+        // osucatch-live-pp pp-rework <rework folder> <file.osu> <mods> <300> <100> <50> <katu> <miss> <combo>: the same with a rework calculator.
+        if (args.Length >= 10 && args[0] == "pp-rework")
+        {
+            AttachConsole(-1);
+            var rework = new ReworkCalculator(Reworks.All[0], Path.GetFullPath(args[1])).Load(File.ReadAllText(args[2]), args[3]);
+            int[] n = args[4..10].Select(int.Parse).ToArray();
+            var live = rework.Update(new Hits(n[0], n[1], n[2], n[3], n[4], n[5]));
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"pp={live.Pp:F3} fcPp={live.FcPp:F3} ssPp={rework.SsPp:F3} stars={live.Stars:F4} acc={live.Accuracy * 100:F2}"));
+            return 0;
+        }
+
         var settings = Settings.Load();
         var server = new Server(settings);
         Application.EnableVisualStyles();

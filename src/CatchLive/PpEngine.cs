@@ -6,9 +6,13 @@ using osu.Game.Rulesets.Catch.Difficulty;
 using osu.Game.Rulesets.Catch.Mods;
 using osu.Game.Rulesets.Catch.Objects;
 using osu.Game.Rulesets.Difficulty;
+#if !REWORK
 using osu.Game.Rulesets.Difficulty.Skills;
+#endif
 using osu.Game.Rulesets.Mods;
+#if !REWORK
 using osu.Game.Utils;
+#endif
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 
@@ -87,12 +91,21 @@ public sealed class MapPp
         FirstObjectTime = playable.HitObjects.Count > 0 ? playable.HitObjects[0].StartTime : 0;
         LastObjectTime = playable.HitObjects.Count > 0 ? playable.HitObjects.Max(h => h is JuiceStream j ? j.EndTime : h.StartTime) : 0;
 
+#if REWORK
+        // A rework build (an osu! fork's calculator, see src/Rework): pp and stars only. The graph
+        // always comes from live osu!, since forks don't all have the hooks it needs.
+        var calculator = ruleset.CreateDifficultyCalculator(working);
+        timed = calculator.CalculateTimed(mods);
+        Full = timed.Count > 0 ? (CatchDifficultyAttributes)timed[^1].Attributes : (CatchDifficultyAttributes)calculator.Calculate(mods);
+        Strains = [];
+#else
         var calculator = new StrainCapturingCalculator(working);
         timed = calculator.CalculateTimed(mods);
         Full = timed.Count > 0 ? (CatchDifficultyAttributes)timed[^1].Attributes : (CatchDifficultyAttributes)calculator.Calculate(mods);
         Strains = calculator.LastStrainPeaks;
         // Strain sections are SectionLength ms of difficulty time; rate mods stretch that in map time.
         SectionMs = calculator.SectionLength * ModUtils.CalculateRateWithMods(mods);
+#endif
         SsPp = Calculate(Full, new Hits(TotalFruits, TotalDroplets, TotalTinyDroplets, 0, 0, Full.MaxCombo));
     }
 
@@ -180,6 +193,7 @@ public sealed class MapPp
         return mods.ToArray();
     }
 
+#if !REWORK
     /// <summary>The catch calculator, keeping the strain peaks of its last calculation for the graph.</summary>
     private sealed class StrainCapturingCalculator(IWorkingBeatmap beatmap) : CatchDifficultyCalculator(ruleset.RulesetInfo, beatmap)
     {
@@ -196,4 +210,5 @@ public sealed class MapPp
             return base.CreateDifficultyAttributes(beatmap, mods, skills);
         }
     }
+#endif
 }
