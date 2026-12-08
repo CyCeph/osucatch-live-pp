@@ -1,62 +1,101 @@
 # osu!catch Live PP
 
-Live pp for osu!catch, as an OBS overlay. It runs on your PC while you play and shows:
+**See your osu!catch pp live while you play, as a stream overlay.** Exactly the pp osu! will give you, worked out with osu!'s own calculator.
 
-- a difficulty graph of the map, filled in as you play
-- your current pp, and the pp if you FC from here (SS pp before the map starts)
-- live star rating, accuracy, misses and combo
+<img src="docs/overlay.png" alt="The overlay during an HDDT play: 1150pp so far, 1626pp if FC, with the difficulty graph filled in up to the current point" width="470">
 
-![The overlay](docs/overlay.png)
+- **Current pp**, and what you'd get if you FC from here
+- **A difficulty graph** of the map that fills in as you play
+- **Stars, accuracy, misses and combo**, updated live
+- **Proposed pp reworks** and pre-2020 pp, if you're curious how your play would do under them
 
-![The app window](docs/window.png)
+Free and open source, for Windows and osu!stable. It only reads osu!'s memory, like tosu does, and never changes the game.
 
-Two themes, picked in the app window: Default, and track.cyceph.xyz (gold accent, Exo font).
+## Get started
 
-![Default theme](docs/theme-default.png) ![track.cyceph.xyz theme](docs/theme-track.png)
+1. **Download** `osucatch-live-pp.zip` from the [latest release](https://github.com/CyCeph/osucatch-live-pp/releases/latest) and unzip it anywhere. Nothing else to install.
+2. **Run** `osucatch-live-pp.exe`. osu! can be open or closed; the window says "Connected to osu!" once it finds the game. Keep it running while you stream.
+3. **Add it to OBS**: Sources, +, Browser. Paste the URL from the app window (`http://localhost:24051/`) and set Width 470, Height 200. Streamlabs and other streaming apps work the same way, with their own browser source.
 
-The pp comes from osu!'s own osu!catch difficulty and performance calculators (the `ppy.osu.Game.Rulesets.Catch` package), pinned to the version osu!'s live servers use. That's what makes it match the pp osu! gives you, including catch changes that other pp calculators don't have yet.
+<img src="docs/window.png" alt="The app window, connected to osu!, with the overlay URL, show options, PP mode and look settings" width="340">
 
-Checked against 45 real scores (FCs and plays with up to 11 misses, NM and HR): all within 0.01% of osu!'s pp, most within 0.0002%.
+That's it. Play a catch map and the overlay fills in. To set it up without playing, click **Preview** in the app: it plays a pretend run over the map you have selected.
 
-## Use
+> [!NOTE]
+> Windows may say "Windows protected your PC" the first time, because the app isn't signed. Click **More info**, then **Run anyway**.
 
-1. Download `osucatch-live-pp.zip` from Releases and unzip it anywhere.
-2. Start osu!, then `osucatch-live-pp.exe`.
-3. In OBS, add a Browser Source with the URL shown in the window (`http://localhost:24051/`, size 470 x 200). The window also has the overlay settings: what to show, accent colour, size, background opacity and port.
+## Is the pp right?
 
-`http://localhost:24051/?demo` (the Preview button) plays a pretend run over the selected map, for setting the source up without playing.
+Yes. It uses osu!'s own osu!catch calculator, at the exact version osu!'s servers use right now. Other pp counters often run behind osu!'s latest catch changes; this one doesn't.
+
+Checked against 45 real scores (FCs and plays with up to 11 misses, NM and HR; every mod goes through the same osu! code): every one within 0.01% of the pp osu! gave, most within 0.0002%.
+
+**How "if FC" works:** it assumes you catch every fruit and droplet left in the map. Tiny droplets you've already missed stay missed, so the number can tick down a little as you play.
+
+## Make it yours
+
+Everything is set in the app window, and the overlay changes as you click:
+
+- **Show or hide** the map title, the graph, current pp, if-FC pp and the stats row
+- **Theme**: Default, or track.cyceph.xyz (dark card, gold accent)
+- **Accent colour, size and background opacity**
+
+<table>
+  <tr>
+    <td><img src="docs/theme-default.png" alt="The Default theme: blue accent" width="400"></td>
+    <td><img src="docs/theme-track.png" alt="The track.cyceph.xyz theme: gold accent, Exo font" width="400"></td>
+  </tr>
+  <tr>
+    <td align="center">Default</td>
+    <td align="center">track.cyceph.xyz</td>
+  </tr>
+</table>
+
+The overlay is see-through in OBS. Opened in a normal browser it gets a dark background, so you can check it there too.
+
+## PP reworks and old pp
+
+**PP mode** in the app switches the overlay from live pp to:
+
+- **Proposed reworks**: three by trig0n (his catch rework, edge dash and visual changes) and harmonic weighting, the same ones the Fruitino Discord bot uses
+- **Historical**: osu!catch pp as it was before May 2020
+
+The first time you pick one, the app asks before downloading it (about 4 MB). The overlay always labels these numbers ("proposed: ..." or "historical: ..."), so viewers don't mistake them for real pp.
+
+Tick **Compare with live pp** to show live pp under the rework's, with the difference: green when the rework gives more, red when it gives less.
 
 ## Updates
 
-From v0.4.0 the app checks GitHub when it starts. When there's a newer version, the window shows "Update available" with an Update button: one click downloads it, swaps it in and restarts. Nothing updates without the click.
+When a new version is out, the app window shows **Update available**. One click downloads it and restarts the app. Nothing updates on its own. (Versions before v0.4.0 need one manual download.)
 
-## PP mode: reworks and old pp
+## Questions
 
-The window's PP mode can switch the overlay from live pp to a proposed osu!catch pp rework (trig0n's catch rework, harmonic weighting, trig0n's edge dash and visual changes reworks) or to osu!catch pp as it was before May 2020, the same list as the Fruitino Discord bot. A rework's calculator (about 4 MB) is downloaded from the `rework-calculators` release the first time you pick it, after asking. The overlay always marks these numbers with a small "proposed: ..." or "historical: ..." next to the if-FC pp. The difficulty graph stays live.
+**Is it safe to use with osu!?** It only reads osu!'s memory, the same way other stream overlays (like tosu) do. It never writes to osu! or changes the game.
 
-"Compare with live pp" adds live pp under the rework's, with the difference (green when the rework gives more, red when less), and the same difference after the if-FC pp.
+**The window says "Waiting for osu!...".** Make sure osu!stable is running. If you run osu! as administrator, run this app as administrator too.
 
-GitHub Actions builds each rework's calculator from its osu! fork for every release (`.github/workflows/release.yml`, `src/Rework`).
+**The overlay is blank in OBS.** Check the app is running and the Browser Source URL matches the one in the app window. If you changed the port, restart the app.
 
-## Supported clients
+**Does it work on osu!lazer?** Not yet; osu!stable only for now.
 
-- **osu!stable**: yes. It reads the game's memory (read-only; nothing in osu! is written to or hooked), the same way other stream overlays do.
-- **osu!lazer**: not yet.
+**Something else?** [Open an issue](https://github.com/CyCeph/osucatch-live-pp/issues).
 
-## Build
+**Where are my settings?** In `%APPDATA%\osucatch-live-pp`. To uninstall, delete that folder and the app's folder.
+
+## For developers
 
 Needs the .NET 10 SDK.
 
-```
+```sh
 dotnet build src/CatchLive -c Release
 ```
 
 `osucatch-live-pp pp <file.osu> <mods> <300> <100> <50> <katu> <miss> <combo>` prints the pp of a finished play, for checking against osu!.
 
-## Updating after an osu! pp update
+The rework calculators are built from each rework's osu! fork by GitHub Actions on every release (`.github/workflows/release.yml`, `src/Rework`).
 
-Bump `ppy.osu.Game` and `ppy.osu.Game.Rulesets.Catch` in `src/CatchLive/CatchLive.csproj` to the version in [ppy/osu-queue-score-statistics](https://github.com/ppy/osu-queue-score-statistics) (the live score processor), not just the newest one: newer releases can carry pp changes that aren't live yet.
+**After an osu! pp update:** bump `ppy.osu.Game` and `ppy.osu.Game.Rulesets.Catch` in `src/CatchLive/CatchLive.csproj` to the version [ppy/osu-queue-score-statistics](https://github.com/ppy/osu-queue-score-statistics) uses (osu!'s live score processor), not simply the newest one: newer releases can carry pp changes that aren't live yet.
 
 ## License
 
-MIT. osu!'s calculators are ppy's, under their own MIT license.
+MIT. osu!'s calculators belong to ppy, under their own MIT license.
