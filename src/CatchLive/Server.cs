@@ -167,7 +167,7 @@ internal sealed class Server(Settings settings)
                     publishMap(map, reworkMap, reworkError != null, modKey, state.BeatmapId);
                     double stars = reworkMap?.Stars ?? map.Full.StarRating, ss = reworkMap?.SsPp ?? map.SsPp;
                     MapChanged?.Invoke($"{map.Artist} - {map.Title} [{map.Version}] {(modKey == "NM" ? "" : "+" + modKey)}  {stars:F2}★  SS {ss:F0}pp"
-                        + (reworkMap != null ? "  (proposed rework pp)" : "")
+                        + (reworkMap != null ? $"  ({reworkMap.Calculator.Rework.Kind} pp)" : "")
                         + (reworkError != null ? $"\nThe rework can't calculate this map ({reworkError}); showing live pp." : ""));
                 }
                 else
@@ -215,6 +215,7 @@ internal sealed class Server(Settings settings)
             ssPp = reworkMap?.SsPp ?? map.SsPp,
             // Shown on the overlay whenever the numbers aren't live pp, so nobody mistakes them for it.
             rework = reworkMap?.Calculator.Rework.ShortName,
+            reworkKind = reworkMap?.Calculator.Rework.Kind,
             reworkFailed,
             maxCombo = map.Full.MaxCombo,
             map.FirstObjectTime,

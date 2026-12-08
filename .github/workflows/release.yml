@@ -1,5 +1,7 @@
-# Builds a release's downloads: the app (osucatch-live-pp.zip) and one calculator per proposed
-# pp rework (rework-<id>.zip, downloaded by the app when a player picks that rework in PP mode).
+# Builds a release's downloads: the app (osucatch-live-pp.zip, on the release) and one calculator
+# per rework (rework-<id>-<version>.zip, downloaded by the app when a player picks that rework in
+# PP mode). The calculators go on one separate pre-release, "rework-calculators", so app releases
+# only carry the app.
 # Runs when a release is published. A push to any other branch than main only builds (artifacts, no upload).
 name: Release
 
@@ -23,6 +25,8 @@ env:
 
 jobs:
   app:
+    # Only app releases (v...), not the rework-calculators release itself.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +49,8 @@ jobs:
           path: osucatch-live-pp.zip
 
   rework:
+    # Only app releases (v...), not the rework-calculators release itself.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -73,13 +79,13 @@ jobs:
         run: |
           mkdir pack
           cp out/osucatch-live-pp-rework.dll out/osu.Game.dll out/osu.Game.Rulesets.Catch.dll out/osu.Framework.dll pack/
-          (cd pack && zip -9 "../rework-${{ matrix.id }}.zip" *)
-          ls -la "rework-${{ matrix.id }}.zip"
-      - name: Upload to the release
+          echo "ZIP=rework-${{ matrix.id }}-${TAG#v}.zip" >> "$GITHUB_ENV"
+          (cd pack && zip -9 "../rework-${{ matrix.id }}-${TAG#v}.zip" *)
+      - name: Upload to the rework-calculators release
         if: env.TAG != ''
-        run: gh release upload "$TAG" "rework-${{ matrix.id }}.zip" --clobber
+        run: gh release upload rework-calculators "$ZIP" --clobber
       - uses: actions/upload-artifact@v4
         if: env.TAG == ''
         with:
           name: rework-${{ matrix.id }}
-          path: rework-${{ matrix.id }}.zip
+          path: ${{ env.ZIP }}

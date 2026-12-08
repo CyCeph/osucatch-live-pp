@@ -46,7 +46,7 @@ internal sealed class MainWindow : Form
         root.Controls.Add(ppModeBox());
         root.Controls.Add(new Label
         {
-            Text = "Reworks are proposals, not real pp. The overlay labels them so viewers can tell.",
+            Text = "Anything but Live isn't osu!'s current pp. The overlay labels it so viewers can tell.",
             AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = SystemColors.GrayText,
         });
 
@@ -94,7 +94,7 @@ internal sealed class MainWindow : Form
     {
         var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 400 };
         box.Items.Add("Live (osu!'s current pp)");
-        foreach (var r in Reworks.All) box.Items.Add($"Proposed: {r.Description}");
+        foreach (var r in Reworks.All) box.Items.Add($"{(r.Historical ? "Historical" : "Proposed")}: {r.Description}");
 
         int current = 0;
         var saved = Reworks.Find(settings.PpMode);
@@ -163,7 +163,7 @@ internal sealed class MainWindow : Form
             return false;
         }
         var answer = MessageBox.Show(this,
-            $"Download the calculator for \"{rework.Description}\" ({size.Value / 1048576.0:F1} MB) from this app's GitHub release?\n\nIt's a proposed pp rework, not osu!'s real pp.",
+            $"Download the calculator for \"{rework.Description}\" ({size.Value / 1048576.0:F1} MB) from this app's GitHub page?\n\nIt isn't osu!'s current pp: {(rework.Historical ? "it's how pp used to be" : "it's a proposed pp rework")}.",
             "osu!catch Live PP", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (answer != DialogResult.Yes) return false;
 

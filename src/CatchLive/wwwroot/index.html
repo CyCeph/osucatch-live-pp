@@ -150,7 +150,7 @@ function setMap(m) {
   tag.classList.toggle('failed', !!m.reworkFailed);
   tag.replaceChildren();
   if (m.rework) {
-    tag.append('proposed: ');
+    tag.append(`${m.reworkKind ?? 'proposed'}: `);
     const name = document.createElement('b');
     name.textContent = m.rework;
     tag.append(name);

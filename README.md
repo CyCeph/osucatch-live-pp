@@ -26,9 +26,9 @@ Checked against 45 real scores (FCs and plays with up to 11 misses, NM and HR): 
 
 `http://localhost:24051/?demo` (the Preview button) plays a pretend run over the selected map, for setting the source up without playing.
 
-## PP mode: proposed reworks
+## PP mode: reworks and old pp
 
-The window's PP mode can switch the overlay from live pp to a proposed osu!catch pp rework, the same list as the Fruitino Discord bot: trig0n's catch rework, harmonic weighting, trig0n's edge dash and visual changes reworks, and osu!catch pp as it was before May 2020. A rework's calculator (about 4 MB) is downloaded from this release the first time you pick it, after asking. The overlay always marks rework numbers with a small "proposed: <rework>" next to the if-FC pp. The difficulty graph stays live.
+The window's PP mode can switch the overlay from live pp to a proposed osu!catch pp rework (trig0n's catch rework, harmonic weighting, trig0n's edge dash and visual changes reworks) or to osu!catch pp as it was before May 2020, the same list as the Fruitino Discord bot. A rework's calculator (about 4 MB) is downloaded from the `rework-calculators` release the first time you pick it, after asking. The overlay always marks these numbers with a small "proposed: ..." or "historical: ..." next to the if-FC pp. The difficulty graph stays live.
 
 GitHub Actions builds each rework's calculator from its osu! fork for every release (`.github/workflows/release.yml`, `src/Rework`).
 

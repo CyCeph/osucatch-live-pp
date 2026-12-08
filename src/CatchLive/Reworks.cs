@@ -4,13 +4,20 @@ using System.Runtime.Loader;
 
 namespace CatchLive;
 
-/// <summary>A proposed osu!catch pp rework: an osu! fork whose catch calculator PP mode can use instead of live pp.</summary>
-public sealed record Rework(string Id, string ShortName, string Description, string Repo, string Branch);
+/// <summary>
+/// An osu! fork whose catch calculator PP mode can use instead of live pp: a proposed rework, or
+/// (<paramref name="Historical"/>) pp as it used to be.
+/// </summary>
+public sealed record Rework(string Id, string ShortName, string Description, string Repo, string Branch, bool Historical = false)
+{
+    /// <summary>How the overlay and window mark its numbers: "proposed" or "historical".</summary>
+    public string Kind => Historical ? "historical" : "proposed";
+}
 
 /// <summary>
 /// The reworks PP mode offers (the same list as the Fruitino Discord bot). Each one's calculator is
-/// built by GitHub Actions for every release (rework-{id}.zip on the release) and downloaded the
-/// first time a player picks it.
+/// built by GitHub Actions for every release and kept on one separate release, "rework-calculators"
+/// (rework-{id}-{version}.zip), so app releases only carry the app. Downloaded the first time a player picks it.
 /// </summary>
 public static class Reworks
 {
@@ -20,7 +27,7 @@ public static class Reworks
         new("harmonic-weighting", "Harmonic weighting", "Harmonic weighting (confirmed, live ~January)", "https://github.com/trig0n03/osu", "harmonic-weighting"),
         new("edge-dash", "Edge dash", "trig0n's edge dash rework (unconfirmed)", "https://github.com/trig0n03/osu", "Edge-dash-rework"),
         new("visual-changes", "Visual changes", "trig0n's visual changes rework (unconfirmed)", "https://github.com/trig0n03/osu", "Visual-changes-rework"),
-        new("pp-before-may2020", "Pre-May 2020", "osu!catch pp as it was before May 2020", "https://github.com/wulpine/osu", "pp-before-may2020"),
+        new("pp-before-may2020", "Pre-May 2020", "osu!catch pp as it was before May 2020", "https://github.com/wulpine/osu", "pp-before-may2020", Historical: true),
     ];
 
     public static Rework? Find(string id) => All.FirstOrDefault(r => r.Id == id);
@@ -34,7 +41,7 @@ public static class Reworks
     public static bool IsDownloaded(Rework rework) => File.Exists(Path.Combine(Folder(rework), ReworkCalculator.EntryDll));
 
     private static string url(Rework rework) =>
-        $"https://github.com/CyCeph/osucatch-live-pp/releases/download/v{AppVersion}/rework-{rework.Id}.zip";
+        $"https://github.com/CyCeph/osucatch-live-pp/releases/download/rework-calculators/rework-{rework.Id}-{AppVersion}.zip";
 
     private static readonly HttpClient http = new() { DefaultRequestHeaders = { { "User-Agent", "osucatch-live-pp" } } };
 
