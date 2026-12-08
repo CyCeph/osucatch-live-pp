@@ -48,7 +48,12 @@ internal sealed class MainWindow : Form
         root.Controls.Add(check("Stars, accuracy, misses, combo", () => settings.ShowStats, v => settings.ShowStats = v));
 
         root.Controls.Add(heading("PP mode"));
-        root.Controls.Add(ppModeBox());
+        var ppMode = ppModeBox();
+        root.Controls.Add(ppMode);
+        var compare = check("Compare with live pp", () => settings.CompareLive, v => settings.CompareLive = v);
+        compare.Enabled = ppMode.SelectedIndex != 0;
+        ppMode.SelectedIndexChanged += (_, _) => compare.Enabled = ppMode.SelectedIndex != 0;
+        root.Controls.Add(compare);
         root.Controls.Add(new Label
         {
             Text = "Anything but Live isn't osu!'s current pp. The overlay labels it so viewers can tell.",

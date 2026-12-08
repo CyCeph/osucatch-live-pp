@@ -34,6 +34,8 @@ From v0.4.0 the app checks GitHub when it starts. When there's a newer version, 
 
 The window's PP mode can switch the overlay from live pp to a proposed osu!catch pp rework (trig0n's catch rework, harmonic weighting, trig0n's edge dash and visual changes reworks) or to osu!catch pp as it was before May 2020, the same list as the Fruitino Discord bot. A rework's calculator (about 4 MB) is downloaded from the `rework-calculators` release the first time you pick it, after asking. The overlay always marks these numbers with a small "proposed: ..." or "historical: ..." next to the if-FC pp. The difficulty graph stays live.
 
+"Compare with live pp" adds live pp under the rework's, with the difference (green when the rework gives more, red when less), and the same difference after the if-FC pp.
+
 GitHub Actions builds each rework's calculator from its osu! fork for every release (`.github/workflows/release.yml`, `src/Rework`).
 
 ## Supported clients

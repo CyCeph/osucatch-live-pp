@@ -10,6 +10,8 @@ public sealed class Settings
     public string Theme { get; set; } = "default";
     /// <summary>"live", or a rework id from <see cref="Reworks.All"/>.</summary>
     public string PpMode { get; set; } = "live";
+    /// <summary>With a rework selected, also show live pp and the difference.</summary>
+    public bool CompareLive { get; set; }
     public bool ShowTitle { get; set; } = true;
     public bool ShowGraph { get; set; } = true;
     public bool ShowPp { get; set; } = true;

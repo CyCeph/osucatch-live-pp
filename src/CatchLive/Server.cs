@@ -188,6 +188,9 @@ internal sealed class Server(Settings settings)
             var hits = state.Hits;
             bool playing = state.Status == OsuStatus.Playing && hits != null;
             var live = playing ? (reworkMap != null ? reworkMap.Update(hits!.Value) : map.Update(hits!.Value)) : null;
+            // Compare mode: live pp next to the rework's, so the overlay can show the difference.
+            bool compare = reworkMap != null && settings.CompareLive;
+            var livePp = compare && playing ? map.Update(hits!.Value) : null;
             publishLive(new
             {
                 type = "live",
@@ -201,6 +204,8 @@ internal sealed class Server(Settings settings)
                 misses = playing ? hits!.Value.Misses : 0,
                 combo = playing ? state.Combo : 0,
                 maxCombo = playing ? hits!.Value.MaxCombo : 0,
+                livePp = compare ? livePp?.Pp ?? 0 : (double?)null,
+                liveFcPp = compare ? livePp?.FcPp ?? map.SsPp : (double?)null,
             });
         }
     }

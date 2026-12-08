@@ -63,8 +63,8 @@
   .pp small { font-size: 18px; font-weight: 600; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
   .side { text-align: right; min-width: 0; }
   .topline { display: flex; justify-content: flex-end; align-items: baseline; gap: 12px; min-height: 18px; }
-  .fc { font-size: 15px; font-weight: 600; }
-  .fc span { color: var(--muted); font-weight: 400; font-size: 12px; margin-right: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .fc { font-size: 15px; font-weight: 600; white-space: nowrap; }
+  #fcLabel { color: var(--muted); font-weight: 400; font-size: 12px; margin-right: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
   .stats { display: flex; gap: 14px; margin-top: 6px; font-size: 13px; color: var(--muted); justify-content: flex-end; }
   .stats b { color: var(--text); font-weight: 600; }
   .stats .miss b { color: var(--miss); }
@@ -78,6 +78,11 @@
   .rework b { color: var(--text); font-weight: 600; }
   .rework.failed { color: var(--miss); }
   .card { transform-origin: top left; }
+  /* Compare mode: live pp and how far the rework is from it. */
+  .cmp { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; line-height: 1; margin-top: 6px; }
+  .fc .cmp { font-size: 12px; margin-left: 6px; }
+  .up { color: var(--good); }
+  .down { color: var(--miss); }
 </style>
 </head>
 <body>
@@ -96,11 +101,14 @@
     <line id="cursor" x1="0" x2="0" y1="0" y2="64" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke" opacity="0"/>
   </svg>
   <div class="row">
-    <div class="pp" id="ppBox"><span id="pp">0</span><small>pp</small></div>
+    <div id="ppCol">
+      <div class="pp" id="ppBox"><span id="pp">0</span><small>pp</small></div>
+      <div class="cmp off" id="cmpPp">live <span id="livePp">0</span>pp <span id="diffPp"></span></div>
+    </div>
     <div class="side">
       <div class="topline">
       <div class="rework off" id="rework"></div>
-      <div class="fc" id="fcLine"><span id="fcLabel">if FC</span><b id="fcPp">0</b>pp</div>
+      <div class="fc" id="fcLine"><span id="fcLabel">if FC</span><b id="fcPp">0</b>pp<span class="cmp off" id="diffFc"></span></div>
       </div>
       <div class="stats" id="statsRow">
         <div>&#9733; <b id="stars">0.00</b></div>
@@ -115,7 +123,9 @@
 const $ = id => document.getElementById(id);
 const W = 400, H = 64;
 let map = null;
-const shown = { pp: 0, fcPp: 0 }, target = { pp: 0, fcPp: 0 };
+const keys = ['pp', 'fcPp', 'livePp', 'liveFcPp'];
+const shown = { pp: 0, fcPp: 0, livePp: 0, liveFcPp: 0 }, target = { ...shown };
+let comparing = false;
 
 function graphPath(strains) {
   if (!strains.length) return '';
@@ -178,6 +188,10 @@ function setLive(l) {
   const playing = l.status === 'Playing';
   target.pp = l.pp;
   target.fcPp = l.fcPp;
+  comparing = l.livePp != null;
+  if (comparing) { target.livePp = l.livePp; target.liveFcPp = l.liveFcPp; }
+  $('cmpPp').classList.toggle('off', !comparing);
+  $('diffFc').classList.toggle('off', !comparing);
   $('fcLabel').textContent = playing ? 'if FC' : 'SS';
   $('stars').textContent = (playing && l.stars > 0 ? l.stars : map?.stars ?? 0).toFixed(2);
   $('acc').textContent = l.accuracy.toFixed(2);
@@ -199,21 +213,33 @@ function setSettings(st) {
   $('card').style.transform = `scale(${st.scalePercent / 100})`;
   $('mapRow').classList.toggle('off', !st.showTitle);
   $('graph').classList.toggle('off', !st.showGraph);
-  $('ppBox').classList.toggle('off', !st.showPp);
+  $('ppCol').classList.toggle('off', !st.showPp);
   $('fcLine').classList.toggle('off', !st.showFcPp);
   $('statsRow').classList.toggle('off', !st.showStats);
 }
 
 function tick() {
-  for (const k of ['pp', 'fcPp']) {
+  for (const k of keys) {
     shown[k] += (target[k] - shown[k]) * 0.25;
     if (Math.abs(target[k] - shown[k]) < 0.05) shown[k] = target[k];
   }
   $('pp').textContent = Math.round(shown.pp);
   $('fcPp').textContent = Math.round(shown.fcPp);
+  if (comparing) {
+    $('livePp').textContent = Math.round(shown.livePp);
+    setDiff($('diffPp'), shown.pp - shown.livePp);
+    setDiff($('diffFc'), shown.fcPp - shown.liveFcPp);
+  }
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
+
+function setDiff(el, d) {
+  const n = Math.round(d);
+  el.textContent = n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0';
+  el.classList.toggle('up', n > 0);
+  el.classList.toggle('down', n < 0);
+}
 
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/ws`);
@@ -236,7 +262,7 @@ if (demo) {
     const f = ((performance.now() - t0) / 20000) % 1;
     const misses = f > 0.62 ? 2 : f > 0.35 ? 1 : 0;
     setLive({ connected: true, status: 'Playing', time: graphStart() + f * span, pp: map.ssPp * Math.pow(f, 1.6) * (misses ? 0.93 : 1),
-      fcPp: map.ssPp * 0.985, stars: map.stars * Math.min(1, 0.6 + f), accuracy: 99.6 - misses * 0.4, misses, combo: Math.round(map.maxCombo * f) % 700 });
+      fcPp: map.ssPp * 0.985, livePp: map.rework ? map.ssPp * Math.pow(f, 1.6) * 1.3 : null, liveFcPp: map.rework ? map.ssPp * 1.28 : null, stars: map.stars * Math.min(1, 0.6 + f), accuracy: 99.6 - misses * 0.4, misses, combo: Math.round(map.maxCombo * f) % 700 });
   }, 100);
 }
 connect();
