@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>osucatch-live-pp</AssemblyName>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Advisories in osu!.Game's transitive dependencies (ImageSharp, AutoMapper); this tool only reads .osu text. -->

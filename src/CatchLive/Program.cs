@@ -31,6 +31,19 @@ internal static class Program
             return 0;
         }
 
+        // One copy at a time: a second one would only fail to get the overlay port, so it shows the open window instead.
+        using var single = new Mutex(false, @"Local\osucatch-live-pp");
+        if (!acquire(single, args.Contains(UpdatedArg) ? 15000 : 0))
+        {
+            nint other = FindWindow(null, "osu!catch Live PP");
+            if (other != 0)
+            {
+                if (IsIconic(other)) ShowWindow(other, 9); // SW_RESTORE
+                SetForegroundWindow(other);
+            }
+            return 0;
+        }
+
         Updater.CleanUp();
         var settings = Settings.Load();
         var server = new Server(settings);
@@ -43,5 +56,17 @@ internal static class Program
         return 0;
     }
 
+    public const string UpdatedArg = "--updated";
+
+    private static bool acquire(Mutex mutex, int timeoutMs)
+    {
+        try { return mutex.WaitOne(timeoutMs); }
+        catch (AbandonedMutexException) { return true; } // the previous copy crashed or was killed; the mutex is ours now
+    }
+
     [DllImport("kernel32.dll")] private static extern bool AttachConsole(int processId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindow(string? className, string windowName);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
 }

@@ -74,7 +74,8 @@ public static class Updater
         if (File.Exists(oldExe)) File.Delete(oldExe);
         File.Move(exe, oldExe);
         File.Move(newExe, exe);
-        Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = dir });
+        // --updated: this copy is still running for a moment, so the new one waits for it instead of giving way.
+        Process.Start(new ProcessStartInfo(exe, Program.UpdatedArg) { UseShellExecute = true, WorkingDirectory = dir });
     }
 
     /// <summary>Removes the previous exe a finished update left behind.</summary>
