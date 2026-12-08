@@ -26,6 +26,11 @@ internal sealed class MainWindow : Form
         Controls.Add(root);
         root.Controls.Add(status);
         root.Controls.Add(mapLabel);
+        root.Controls.Add(updateRow);
+        updateRow.Controls.Add(updateLabel);
+        updateRow.Controls.Add(updateButton);
+        updateButton.Click += async (_, _) => await installUpdate();
+        Shown += async (_, _) => await checkForUpdate();
 
         string url = $"http://localhost:{server.Port}/";
         root.Controls.Add(heading("Add this as a Browser Source in OBS (470 x 200)"));
@@ -85,6 +90,42 @@ internal sealed class MainWindow : Form
 
         server.StatusChanged += text => ui(() => status.Text = lastStatus = text);
         server.MapChanged += text => ui(() => mapLabel.Text = text);
+    }
+
+    private readonly FlowLayoutPanel updateRow = new() { AutoSize = true, WrapContents = false, Visible = false, Margin = new Padding(0, 8, 0, 0) };
+    private readonly Label updateLabel = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 8, 0), Font = new Font(SystemFonts.MessageBoxFont!, FontStyle.Bold) };
+    private readonly Button updateButton = new() { Text = "Update", AutoSize = true };
+    private UpdateInfo? update;
+
+    private async Task checkForUpdate()
+    {
+        update = await Updater.Check();
+        if (update == null) return;
+        updateLabel.Text = $"Update available: v{update.Version}";
+        // A build run from source can't replace itself: point to the download instead.
+        updateButton.Text = Updater.CanSelfUpdate ? $"Update ({update.Size / 1048576.0:F0} MB)" : "Open download page";
+        updateRow.Visible = true;
+    }
+
+    private async Task installUpdate()
+    {
+        if (update == null) return;
+        if (!Updater.CanSelfUpdate)
+        {
+            Process.Start(new ProcessStartInfo("https://github.com/CyCeph/osucatch-live-pp/releases/latest") { UseShellExecute = true });
+            return;
+        }
+        updateButton.Enabled = false;
+        try
+        {
+            await Updater.Install(update, new Progress<int>(p => updateLabel.Text = $"Downloading v{update.Version}... {p}%"));
+            Environment.Exit(0);
+        }
+        catch (Exception e)
+        {
+            updateLabel.Text = $"Update failed: {e.Message}";
+            updateButton.Enabled = true;
+        }
     }
 
     private readonly Dictionary<string, ReworkCalculator> loadedReworks = new();

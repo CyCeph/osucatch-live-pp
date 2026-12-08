@@ -40,11 +40,16 @@ internal sealed class Server(Settings settings)
         listener.Prefixes.Clear();
         listener.Prefixes.Add($"http://localhost:{port}/");
         listener.Prefixes.Add($"http://127.0.0.1:{port}/");
-        try { listener.Start(); }
-        catch (HttpListenerException e)
+        // Right after an update the old instance may hold the port for a moment, so try a few times.
+        for (int attempt = 1; ; attempt++)
         {
-            StatusChanged?.Invoke($"Can't use port {port} ({e.Message}). Pick another port and restart.");
-            return;
+            try { listener.Start(); break; }
+            catch (HttpListenerException e)
+            {
+                if (attempt < 10) { await Task.Delay(500); continue; }
+                StatusChanged?.Invoke($"Can't use port {port} ({e.Message}). Pick another port and restart.");
+                return;
+            }
         }
         PublishSettings();
 

@@ -31,6 +31,7 @@ internal static class Program
             return 0;
         }
 
+        Updater.CleanUp();
         var settings = Settings.Load();
         var server = new Server(settings);
         Application.EnableVisualStyles();
