@@ -172,6 +172,7 @@ function setMap(m) {
   $('card').classList.remove('hidden');
 }
 
+// The graph fills in up to where the music is: the play, or the song select preview.
 function setProgress(time) {
   if (!map) return;
   const f = Math.min(1, Math.max(0, (time - graphStart()) / (graphEnd() - graphStart())));
@@ -198,7 +199,7 @@ function setLive(l) {
   $('misses').textContent = l.misses;
   $('missBox').classList.toggle('zero', l.misses === 0);
   $('combo').textContent = l.combo;
-  setProgress(playing ? l.time : 0);
+  setProgress(l.time ?? 0);
 }
 
 function setSettings(st) {
