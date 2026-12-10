@@ -50,6 +50,12 @@ internal static class Program
         Application.EnableVisualStyles();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.SetCompatibleTextRenderingDefault(false);
+        // Opened straight from the zip, Windows runs a temporary copy that disappears, updates included.
+        if (Path.GetDirectoryName(Environment.ProcessPath ?? "")!.StartsWith(Path.GetTempPath().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            MessageBox.Show("It looks like you opened osu!catch Live PP from inside the zip.\n\n" +
+                "Close it, extract the zip first (right-click it, then Extract All...), and run osucatch-live-pp.exe from the extracted folder. " +
+                "Otherwise Windows deletes this copy later, and updates won't stick.",
+                "osu!catch Live PP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         var window = new MainWindow(server, settings);
         _ = Task.Run(server.Run);
         Application.Run(window);

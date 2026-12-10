@@ -13,6 +13,8 @@ Free and open source, for Windows and osu!stable. It only reads osu!'s memory, l
 
 ## Get started
 
+New to OBS overlays? The [step-by-step setup guide](docs/setup.md) walks through every click.
+
 1. **Download** `osucatch-live-pp.zip` from the [latest release](https://github.com/CyCeph/osucatch-live-pp/releases/latest) and unzip it anywhere. Nothing else to install.
 2. **Run** `osucatch-live-pp.exe`. osu! can be open or closed; the window says "Connected to osu!" once it finds the game. Keep it running while you stream.
 3. **Add it to OBS**: Sources, +, Browser. Paste the URL from the app window (`http://localhost:24051/`) and set Width 470, Height 200. Streamlabs and other streaming apps work the same way, with their own browser source.

@@ -17,10 +17,18 @@ internal sealed class Server(Settings settings)
     /// <summary>A line for the window's status area: connection state and the current map.</summary>
     public event Action<string>? StatusChanged;
     public event Action<string>? MapChanged;
+    /// <summary>Raised when one of the window's setup steps changes: osu! found, a map loaded, the overlay open in OBS.</summary>
+    public event Action? SetupChanged;
+    public bool OsuFound { get; private set; }
+    public bool MapLoaded { get; private set; }
+    /// <summary>Overlays open in OBS (or Streamlabs), told apart from a normal browser by their user agent.</summary>
+    public int ObsOverlays => obsClients.Count;
+    public int BrowserOverlays => clients.Count - obsClients.Count;
     public int Port => settings.Port;
 
     private static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> clients = new();
+    private readonly ConcurrentDictionary<WebSocket, bool> obsClients = new();
     private volatile string? lastMap, lastLive, lastSettings;
     private volatile ReworkCalculator? rework;
     private volatile bool reload;
@@ -70,6 +78,10 @@ internal sealed class Server(Settings settings)
                 var socket = (await context.AcceptWebSocketAsync(null)).WebSocket;
                 var gate = new SemaphoreSlim(1);
                 clients[socket] = gate;
+                string agent = context.Request.UserAgent ?? "";
+                if (agent.Contains("OBS", StringComparison.OrdinalIgnoreCase) || agent.Contains("Streamlabs", StringComparison.OrdinalIgnoreCase))
+                    obsClients[socket] = true;
+                SetupChanged?.Invoke();
                 if (lastSettings != null) await send(socket, gate, lastSettings);
                 if (lastMap != null) await send(socket, gate, lastMap);
                 if (lastLive != null) await send(socket, gate, lastLive);
@@ -79,7 +91,7 @@ internal sealed class Server(Settings settings)
                     var r = await socket.ReceiveAsync(buffer, CancellationToken.None);
                     if (r.MessageType == WebSocketMessageType.Close) break;
                 }
-                clients.TryRemove(socket, out _);
+                removeClient(socket);
                 return;
             }
 
@@ -92,6 +104,21 @@ internal sealed class Server(Settings settings)
             context.Response.Close();
         }
         catch (Exception e) when (e is HttpListenerException or WebSocketException or ObjectDisposedException) { }
+    }
+
+    private void removeClient(WebSocket socket)
+    {
+        clients.TryRemove(socket, out _);
+        obsClients.TryRemove(socket, out _);
+        SetupChanged?.Invoke();
+    }
+
+    private void setSetup(bool osuFound, bool mapLoaded)
+    {
+        if (osuFound == OsuFound && mapLoaded == MapLoaded) return;
+        OsuFound = osuFound;
+        MapLoaded = mapLoaded;
+        SetupChanged?.Invoke();
     }
 
     private void broadcast(string message)
@@ -108,7 +135,7 @@ internal sealed class Server(Settings settings)
             if (socket.State == WebSocketState.Open)
                 await socket.SendAsync(Encoding.UTF8.GetBytes(message), WebSocketMessageType.Text, true, CancellationToken.None);
         }
-        catch { clients.TryRemove(socket, out _); }
+        catch { removeClient(socket); }
         finally { gate.Release(); }
     }
 
@@ -138,10 +165,12 @@ internal sealed class Server(Settings settings)
             {
                 if (wasConnected != false) { StatusChanged?.Invoke("Waiting for osu!..."); publishLive(new { type = "live", connected = false }); }
                 wasConnected = false;
+                setSetup(false, false);
                 return;
             }
             if (wasConnected != true) StatusChanged?.Invoke("Connected to osu!");
             wasConnected = true;
+            setSetup(true, map != null);
             // The results screen shows the finished play: keep the last numbers from gameplay
             // rather than reading the score again, which isn't there in the same form anymore.
             if (state.Status == OsuStatus.Results) return;
@@ -183,6 +212,7 @@ internal sealed class Server(Settings settings)
                 }
                 loading = null;
             }
+            setSetup(true, map != null);
             if (map == null) return;
 
             var hits = state.Hits;

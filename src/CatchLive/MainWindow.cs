@@ -32,6 +32,10 @@ internal sealed class MainWindow : Form
         updateButton.Click += async (_, _) => await installUpdate();
         Shown += async (_, _) => await checkForUpdate();
 
+        root.Controls.Add(setupPanel);
+        server.SetupChanged += () => ui(updateSetup);
+        updateSetup();
+
         string url = $"http://localhost:{server.Port}/";
         root.Controls.Add(heading("Add this as a Browser Source in OBS (470 x 200)"));
         var urlRow = row();
@@ -95,6 +99,44 @@ internal sealed class MainWindow : Form
 
         server.StatusChanged += text => ui(() => status.Text = lastStatus = text);
         server.MapChanged += text => ui(() => mapLabel.Text = text);
+    }
+
+    // Setup checklist: ticks itself off, and says exactly what to do for the first step that's missing.
+    private readonly TableLayoutPanel setupPanel = new() { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 10, 0, 0) };
+    private readonly (Label Mark, Label Text)[] setupSteps = [.. Enumerable.Range(0, 3).Select(_ => (
+        new Label { AutoSize = true, Margin = new Padding(0, 2, 4, 2), Font = new Font(SystemFonts.MessageBoxFont!, FontStyle.Bold) },
+        new Label { AutoSize = true, Margin = new Padding(0, 2, 0, 2), MaximumSize = new Size(400, 0) }))];
+
+    private void updateSetup()
+    {
+        if (setupPanel.Controls.Count == 0)
+            foreach (var (mark, text) in setupSteps) { setupPanel.Controls.Add(mark); setupPanel.Controls.Add(text); }
+
+        (bool Done, string DoneText, string Todo)[] steps =
+        [
+            (server.OsuFound, "osu! is running", "Start osu! (osu!stable, not lazer)."),
+            (server.MapLoaded, "A map is selected", "Pick any catch map in osu!."),
+            (server.ObsOverlays > 0, "The overlay is in OBS",
+                server.BrowserOverlays > 0
+                    ? "Open in a browser, but not in OBS yet. In OBS: Sources, +, Browser, paste the URL below, Width 470, Height 200."
+                    : "Add it to OBS: Sources, +, Browser, paste the URL below, Width 470, Height 200."),
+        ];
+        bool allDone = steps.All(st => st.Done);
+        for (int i = 0; i < steps.Length; i++)
+        {
+            var (mark, text) = setupSteps[i];
+            var st = steps[i];
+            // Once everything is set up, only the last line stays: a quiet "all set".
+            bool visible = !allDone || i == steps.Length - 1;
+            mark.Visible = text.Visible = visible;
+            mark.Text = st.Done ? "\u2713" : $"{i + 1}.";
+            mark.ForeColor = st.Done ? Color.SeaGreen : SystemColors.ControlText;
+            text.Text = allDone ? "All set: the overlay is live in OBS." : st.Done ? st.DoneText : st.Todo;
+            text.ForeColor = st.Done ? SystemColors.GrayText : SystemColors.ControlText;
+            // Only the first missing step is in bold, so it's clear what to do next.
+            bool next = !st.Done && steps.Take(i).All(p => p.Done);
+            text.Font = new Font(SystemFonts.MessageBoxFont!, next ? FontStyle.Bold : FontStyle.Regular);
+        }
     }
 
     private readonly FlowLayoutPanel updateRow = new() { AutoSize = true, WrapContents = false, Visible = false, Margin = new Padding(0, 8, 0, 0) };
