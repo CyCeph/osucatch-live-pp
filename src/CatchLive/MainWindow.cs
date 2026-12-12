@@ -403,12 +403,20 @@ internal sealed class MainWindow : Form
             server.SetRework(calc);
             current = Array.IndexOf(Reworks.All, saved) + 1;
         }
-        else if (settings.PpMode != "live")
-        {
-            settings.PpMode = "live";
-            settings.Save();
-        }
+        else if (saved == null) settings.PpMode = "live";
         box.SelectedIndex = current;
+
+        // The mode was picked before, but this version has a newer calculator for it: get it and carry on.
+        if (saved != null && current == 0) Shown += async (_, _) =>
+        {
+            box.Enabled = false;
+            setBusy($"Getting the new {saved.ShortName} calculator...");
+            try { await Reworks.Download(saved); }
+            catch { } // offline: live pp for now, and another try at the next start
+            setBusy(null);
+            box.Enabled = true;
+            if (Reworks.IsDownloaded(saved)) box.SelectedIndex = Array.IndexOf(Reworks.All, saved) + 1;
+        };
 
         bool busy = false;
         box.SelectedIndexChanged += async (_, _) =>
@@ -459,7 +467,7 @@ internal sealed class MainWindow : Form
         setBusy(null);
         if (size == null)
         {
-            MessageBox.Show(this, $"The calculator for \"{rework.Description}\" can't be downloaded right now. Check your internet connection, or it may not be built for version {Reworks.AppVersion} yet.",
+            MessageBox.Show(this, $"The calculator for \"{rework.Description}\" can't be downloaded right now. Check your internet connection and try again in a while.",
                 "osu!catch Live PP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }

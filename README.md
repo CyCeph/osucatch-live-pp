@@ -82,7 +82,7 @@ The overlay is see-through in OBS. Opened in a normal browser it gets a dark bac
 - **Proposed reworks**: three by trig0n (his catch rework, edge dash and visual changes) and harmonic weighting, the same ones the Fruitino Discord bot uses
 - **Historical**: osu!catch pp as it was before May 2020
 
-The first time you pick one, the app asks before downloading it (about 4 MB). The overlay always labels these numbers ("proposed: ..." or "historical: ..."), so viewers don't mistake them for real pp.
+The first time you pick one, the app asks before downloading it (about 4 MB). It stays in use across app updates, and only downloads again when the rework itself has changed. The overlay always labels these numbers ("proposed: ..." or "historical: ..."), so viewers don't mistake them for real pp.
 
 Tick **Compare with live pp** to show live pp under the rework's, with the difference: green when the rework gives more, red when it gives less.
 

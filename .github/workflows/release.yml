@@ -1,7 +1,8 @@
 # Builds a release's downloads: the app (osucatch-live-pp.zip, on the release) and one calculator
-# per rework (rework-<id>-<version>.zip, downloaded by the app when a player picks that rework in
-# PP mode). The calculators go on one separate pre-release, "rework-calculators", so app releases
-# only carry the app.
+# per rework (rework-<id>-<key>.zip, downloaded by the app when a player picks that rework in PP
+# mode). The key comes from the rework's code (.github/rework-keys.py): one that's already there
+# isn't built again. The calculators go on one separate pre-release, "rework-calculators", so app
+# releases only carry the app.
 # Runs when a release is published. A push to any other branch than main only builds (artifacts, no upload).
 name: Release
 
@@ -24,15 +25,37 @@ env:
   GH_TOKEN: ${{ github.token }}
 
 jobs:
-  app:
+  keys:
     # Only app releases (v...), not the rework-calculators release itself.
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.keys.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: keys
+        run: |
+          matrix=$(python3 .github/rework-keys.py)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rework-keys
+          path: src/CatchLive/rework-keys.txt
+
+  app:
+    # After the calculators, so the app never asks for one that isn't up yet. One failing doesn't hold the app back.
+    needs: [keys, rework]
+    if: ${{ !cancelled() && needs.keys.result == 'success' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: rework-keys
+          path: src/CatchLive
       - name: Build
         shell: pwsh
         run: |
@@ -49,43 +72,45 @@ jobs:
           path: osucatch-live-pp.zip
 
   rework:
-    # Only app releases (v...), not the rework-calculators release itself.
-    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
+    needs: keys
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # Keep in step with Reworks.All in src/CatchLive/Reworks.cs.
-      matrix:
-        include:
-          - { id: trig0n-rework, repo: https://github.com/vernonlim/osu, branch: autobalancer/trig0n-rework-dev }
-          - { id: harmonic-weighting, repo: https://github.com/trig0n03/osu, branch: harmonic-weighting }
-          - { id: edge-dash, repo: https://github.com/trig0n03/osu, branch: Edge-dash-rework }
-          - { id: visual-changes, repo: https://github.com/trig0n03/osu, branch: Visual-changes-rework }
-          - { id: pp-before-may2020, repo: https://github.com/wulpine/osu, branch: pp-before-may2020 }
+      # Every rework in Reworks.All (src/CatchLive/Reworks.cs).
+      matrix: ${{ fromJson(needs.keys.outputs.matrix) }}
+    env:
+      ZIP: rework-${{ matrix.id }}-${{ matrix.key }}.zip
     steps:
+      - name: Look for this exact calculator
+        id: existing
+        run: |
+          found=$(gh release view rework-calculators --repo "$GITHUB_REPOSITORY" --json assets -q ".assets[] | select(.name == \"$ZIP\") | .name")
+          echo "found=$found" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        if: steps.existing.outputs.found == ''
       - uses: actions/setup-dotnet@v4
+        if: steps.existing.outputs.found == ''
         with:
           dotnet-version: |
             8.0.x
             9.0.x
             10.0.x
-      - name: Get the fork
-        run: git clone --depth 1 --branch "${{ matrix.branch }}" "${{ matrix.repo }}" fork
-      - name: Build
-        run: dotnet build src/Rework -c Release -p:OsuRepo="$GITHUB_WORKSPACE/fork" -o out
       # Only the rework's own osu! code ships; everything else is shared with the app.
-      - name: Pack
+      - name: Build and pack
+        if: steps.existing.outputs.found == ''
         run: |
+          git init -q fork
+          git -C fork fetch -q --depth 1 "${{ matrix.repo }}" "${{ matrix.commit }}"
+          git -C fork checkout -q FETCH_HEAD
+          dotnet build src/Rework -c Release -p:OsuRepo="$GITHUB_WORKSPACE/fork" -o out
           mkdir pack
           cp out/osucatch-live-pp-rework.dll out/osu.Game.dll out/osu.Game.Rulesets.Catch.dll out/osu.Framework.dll pack/
-          echo "ZIP=rework-${{ matrix.id }}-${TAG#v}.zip" >> "$GITHUB_ENV"
-          (cd pack && zip -9 "../rework-${{ matrix.id }}-${TAG#v}.zip" *)
+          (cd pack && zip -9 "../$ZIP" *)
       - name: Upload to the rework-calculators release
-        if: env.TAG != ''
+        if: steps.existing.outputs.found == '' && env.TAG != ''
         run: gh release upload rework-calculators "$ZIP" --clobber
       - uses: actions/upload-artifact@v4
-        if: env.TAG == ''
+        if: steps.existing.outputs.found == '' && env.TAG == ''
         with:
           name: rework-${{ matrix.id }}
           path: ${{ env.ZIP }}

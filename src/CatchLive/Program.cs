@@ -50,6 +50,7 @@ internal static class Program
         Updater.CleanUp();
         var settings = Settings.Load();
         if (testPort != null) { settings.Port = testPort.Value; settings.ReadOnly = true; }
+        else Reworks.CleanUp();
         var server = new Server(settings);
         Application.EnableVisualStyles();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);

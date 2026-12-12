@@ -7,8 +7,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>osucatch-live-pp</AssemblyName>
-    <Version>0.7.2</Version>
+    <Version>0.7.3</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Advisories in osu!.Game's transitive dependencies (ImageSharp, AutoMapper); this tool only reads .osu text. -->
     <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
@@ -22,6 +23,21 @@
 
   <ItemGroup>
     <EmbeddedResource Include="wwwroot\**" />
+    <!-- Made by .github/rework-keys.py before a release build. -->
+    <EmbeddedResource Include="rework-keys.txt" LogicalName="rework-keys.txt" Condition="Exists('rework-keys.txt')" />
   </ItemGroup>
+
+  <!--
+    osu!'s textures and sounds, and its video, audio, window and graphics libraries: most of the download,
+    and nothing a pp calculation touches.
+  -->
+  <Target Name="LeaveOutUnusedOsuParts" AfterTargets="ComputeResolvedFilesToPublishList">
+    <PropertyGroup>
+      <UnusedParts>;osu.Game.Resources.dll;avcodec-58.dll;avformat-58.dll;avutil-56.dll;swscale-5.dll;bass.dll;bass_fx.dll;bassmix.dll;basswasapi.dll;SDL2.dll;SDL3.dll;libveldrid-spirv.dll;e_sqlite3.dll;stbi.dll;stbi.lib;</UnusedParts>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$(UnusedParts.Contains(';%(Filename)%(Extension);'))" />
+    </ItemGroup>
+  </Target>
 
 </Project>

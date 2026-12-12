@@ -16,8 +16,9 @@ public sealed record Rework(string Id, string ShortName, string Description, str
 
 /// <summary>
 /// The reworks PP mode offers (the same list as the Fruitino Discord bot). Each one's calculator is
-/// built by GitHub Actions for every release and kept on one separate release, "rework-calculators"
-/// (rework-{id}-{version}.zip), so app releases only carry the app. Downloaded the first time a player picks it.
+/// built by GitHub Actions and kept on one separate release, "rework-calculators" (rework-{id}-{key}.zip), so
+/// app releases only carry the app. The key only changes when the rework's code does (.github/rework-keys.py),
+/// so a calculator stays in use across app updates. Downloaded the first time a player picks it.
 /// </summary>
 public static class Reworks
 {
@@ -32,16 +33,42 @@ public static class Reworks
 
     public static Rework? Find(string id) => All.FirstOrDefault(r => r.Id == id);
 
-    /// <summary>The release this build came from; rework calculators are fetched from the same release.</summary>
+    /// <summary>The release this build came from.</summary>
     public static string AppVersion => Assembly.GetExecutingAssembly().GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
 
-    public static string Folder(Rework rework) =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "osucatch-live-pp", "reworks", AppVersion, rework.Id);
+    private static readonly string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "osucatch-live-pp", "reworks");
+    private static readonly Dictionary<string, string> keys = readKeys();
+
+    private static Dictionary<string, string> readKeys()
+    {
+        // Missing in a build from source, unless the script was run first.
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("rework-keys.txt");
+        if (stream == null) return [];
+        return new StreamReader(stream).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(' ')).ToDictionary(p => p[0], p => p[1]);
+    }
+
+    private static string key(Rework rework) => keys.GetValueOrDefault(rework.Id, "source");
+
+    public static string Folder(Rework rework) => Path.Combine(root, rework.Id, key(rework));
+
+    /// <summary>Removes calculators this version doesn't use: older ones, and the folder per app version that versions before 0.7.3 made.</summary>
+    public static void CleanUp()
+    {
+        if (keys.Count == 0 || !Directory.Exists(root)) return;
+        var used = All.Select(Folder).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (string folder in Directory.GetDirectories(root))
+        {
+            var unused = Find(Path.GetFileName(folder)) == null ? [folder] : Directory.GetDirectories(folder).Where(f => !used.Contains(f));
+            foreach (string f in unused)
+                try { Directory.Delete(f, true); } catch { } // still open somewhere: next time
+        }
+    }
 
     public static bool IsDownloaded(Rework rework) => File.Exists(Path.Combine(Folder(rework), ReworkCalculator.EntryDll));
 
     private static string url(Rework rework) =>
-        $"https://github.com/CyCeph/osucatch-live-pp/releases/download/rework-calculators/rework-{rework.Id}-{AppVersion}.zip";
+        $"https://github.com/CyCeph/osucatch-live-pp/releases/download/rework-calculators/rework-{rework.Id}-{key(rework)}.zip";
 
     private static readonly HttpClient http = new() { DefaultRequestHeaders = { { "User-Agent", "osucatch-live-pp" } } };
 
