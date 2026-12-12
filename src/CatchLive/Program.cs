@@ -9,6 +9,9 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // Numbers look the same on every PC. Not InvariantGlobalization: without language data, WinForms throws when the keyboard language changes.
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
+
         // osucatch-live-pp pp <file.osu> <mods> <300> <100> <50> <katu> <miss> <combo>: pp of a finished play, for checking against osu!.
         if (args.Length >= 9 && args[0] == "pp")
         {
@@ -56,6 +59,13 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetColorMode(SystemColorMode.Dark);
+        Application.ThreadException += (_, e) =>
+        {
+            // Some regional languages (English in Norway) have no number WinForms can look up when the keyboard switches to them. Nothing here needs it.
+            if (e.Exception is CultureNotFoundException) return;
+            using var dialog = new ThreadExceptionDialog(e.Exception);
+            if (dialog.ShowDialog() == DialogResult.Abort) Application.Exit();
+        };
         // Opened straight from the zip, Windows runs a temporary copy that disappears, updates included.
         if (Path.GetDirectoryName(Environment.ProcessPath ?? "")!.StartsWith(Path.GetTempPath().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
             MessageBox.Show("It looks like you opened osu!catch Live PP from inside the zip.\n\n" +
