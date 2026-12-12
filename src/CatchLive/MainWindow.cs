@@ -116,6 +116,12 @@ internal sealed class MainWindow : Form
         page.Controls.Add(obsSource("leaderboard", 1920, 1080));
         page.Controls.Add(hint("The map's top 100 with your play climbing it. It includes the pp card, so you only need this one."));
 
+        var layoutRow = row();
+        layoutRow.Margin = new Padding(0, 10, 0, 0);
+        layoutRow.Controls.Add(button("Edit layout", () => open($"http://localhost:{server.Port}/leaderboard?edit")));
+        layoutRow.Controls.Add(label("Move, resize or hide each part, in your browser."));
+        page.Controls.Add(layoutRow);
+
         var sortRow = row();
         sortRow.Margin = new Padding(0, 14, 0, 0);
         sortRow.Controls.Add(label("Sort by"));
@@ -128,7 +134,15 @@ internal sealed class MainWindow : Form
         var fade = check("Fade out between plays", () => settings.LeaderboardFade, v => settings.LeaderboardFade = v);
         fade.Margin = new Padding(0, 10, 0, 0);
         page.Controls.Add(fade);
-        page.Controls.Add(check("Player card: picture, flag, world and country rank", () => settings.ShowPlayer, v => settings.ShowPlayer = v));
+        var player = check("Player card: picture, flag, world and country rank", () => settings.ShowPlayer, v => settings.ShowPlayer = v);
+        page.Controls.Add(player);
+        server.LayoutEdited += (layout, showPlayer) => ui(() =>
+        {
+            settings.Layout = layout;
+            settings.ShowPlayer = showPlayer;
+            player.Checked = showPlayer;
+            changed();
+        });
 
         var scores = row();
         scores.Margin = new Padding(0, 14, 0, 0);
@@ -142,7 +156,7 @@ internal sealed class MainWindow : Form
     private TableLayoutPanel settingsPage()
     {
         var page = column();
-        page.Controls.Add(hint("These apply to both overlays."));
+        page.Controls.Add(hint("These apply to both overlays, except where the layout editor gives a part its own."));
         var look = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
         look.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
 
@@ -176,6 +190,12 @@ internal sealed class MainWindow : Form
             changed();
         };
         addRow(look, "Theme", theme);
+        string[] fonts = ["Theme's own", .. Fonts.Installed()];
+        var font = list("Font", 170, fonts);
+        font.DropDownWidth = 260;
+        font.SelectedIndex = Math.Max(0, Array.IndexOf(fonts, settings.Font));
+        font.SelectedIndexChanged += (_, _) => { settings.Font = font.SelectedIndex == 0 ? "" : fonts[font.SelectedIndex]; changed(); };
+        addRow(look, "Font", font);
         addRow(look, "Accent colour", swatch);
         addRow(look, "Background opacity (%)", opacity);
         page.Controls.Add(look);

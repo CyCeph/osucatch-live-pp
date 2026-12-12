@@ -35,6 +35,8 @@ A second overlay for full-screen videos and streams: the map's top 100 on the le
 
 Copy its URL from the app's **Leaderboard** tab (`http://localhost:24051/leaderboard`) into a Browser Source with Width 1920 and Height 1080.
 
+- **Edit layout** (Leaderboard tab) opens an editor in your browser: drag the player card, leaderboard and pp card where you want them, stretch, scale or hide them. Click a part to give it its own colours, opacity and font. It saves as you go, and OBS follows along. **Save backup** keeps the layout in a small file you can load again or share. Still one source in OBS.
+- **Font:** any font installed on your PC, under **Settings**. It applies to both overlays.
 - **Sort by** pp or score.
 - **Replays work too**: the climbing row gets the replay player's name and avatar.
 - **Player card:** picture, name, world rank, flag and country rank of whoever is playing, at the top left, just under osu!'s default health bar. Ranks can be up to an hour old. Turn it off in the Leaderboard tab if it covers something in your skin.

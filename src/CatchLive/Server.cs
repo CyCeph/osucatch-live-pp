@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CatchLive.Stable;
 
 namespace CatchLive;
@@ -19,6 +20,8 @@ internal sealed class Server(Settings settings)
 {
     /// <summary>Raised when anything the window shows about the connection changes: the properties below.</summary>
     public event Action? Changed;
+    /// <summary>The layout editor moved something: the new layout, and whether the player card shows.</summary>
+    public event Action<Dictionary<string, Place>?, bool>? LayoutEdited;
     public bool OsuFound { get; private set; }
     public bool MapLoaded { get; private set; }
     /// <summary>The map last loaded, for the window's status line.</summary>
@@ -95,26 +98,52 @@ internal sealed class Server(Settings settings)
                 if (lastMap != null) await send(socket, gate, lastMap);
                 if (lastBoard != null) await send(socket, gate, lastBoard);
                 if (lastLive != null) await send(socket, gate, lastLive);
-                var buffer = new byte[256];
+                // Any website can open a local WebSocket, so only this app's own page gets to change something.
+                bool own = context.Request.Headers["Origin"] == $"http://{context.Request.UserHostName}";
+                var buffer = new byte[4096];
                 while (socket.State == WebSocketState.Open)
                 {
                     var r = await socket.ReceiveAsync(buffer, CancellationToken.None);
                     if (r.MessageType == WebSocketMessageType.Close) break;
+                    if (own && r.EndOfMessage) readLayout(buffer.AsSpan(0, r.Count));
                 }
                 removeClient(socket);
                 return;
             }
 
             string path = context.Request.Url!.AbsolutePath switch { "/" => "index.html", "/leaderboard" => "leaderboard.html", var p => p.TrimStart('/') };
+            if (path == "fonts.json") // for the layout editor's list
+            {
+                context.Response.ContentType = "application/json";
+                await context.Response.OutputStream.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(Fonts.Installed()));
+                context.Response.Close();
+                return;
+            }
             using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("CatchLive.wwwroot." + path.Replace('/', '.'));
             if (resource == null) { context.Response.StatusCode = 404; context.Response.Close(); return; }
-            context.Response.ContentType = path.EndsWith(".html") ? "text/html; charset=utf-8" : path.EndsWith(".png") ? "image/png" : "application/octet-stream";
+            context.Response.ContentType = path.EndsWith(".html") ? "text/html; charset=utf-8" : path.EndsWith(".js") ? "text/javascript; charset=utf-8" : path.EndsWith(".png") ? "image/png" : "application/octet-stream";
             context.Response.Headers["Cache-Control"] = "no-store";
             await resource.CopyToAsync(context.Response.OutputStream);
             context.Response.Close();
         }
         catch (Exception e) when (e is HttpListenerException or WebSocketException or ObjectDisposedException) { }
     }
+
+    private void readLayout(ReadOnlySpan<byte> message)
+    {
+        try
+        {
+            if (JsonSerializer.Deserialize<LayoutMessage>(message, json) is not { Type: "layout" } m) return;
+            static bool fine(Place p) => p is { X: >= 0 and <= 1920, Y: >= 0 and <= 1080, Scale: >= 0.1 and <= 5, Width: null or (>= 100 and <= 5000), Height: null or (>= 0 and <= 3000) } && (p.Look == null || fineLook(p.Look));
+            static bool fineLook(Look l) => l is { BackgroundOpacity: null or (>= 0 and <= 100), Opacity: null or (>= 0 and <= 100), Font: null or { Length: <= 64 } }
+                && new[] { l.Accent, l.Text, l.Number, l.Background }.All(c => c == null || Regex.IsMatch(c, "^#[0-9a-fA-F]{6}$"));
+            if (m.Layout != null && !(m.Layout.Keys.All(k => k is "player" or "board" or "card") && m.Layout.Values.All(fine))) return;
+            LayoutEdited?.Invoke(m.Layout, m.ShowPlayer);
+        }
+        catch (JsonException) { }
+    }
+
+    private sealed record LayoutMessage(string? Type, Dictionary<string, Place>? Layout, bool ShowPlayer);
 
     private void removeClient(WebSocket socket)
     {
@@ -333,6 +362,9 @@ internal sealed class Server(Settings settings)
             settings.LeaderboardSort,
             settings.LeaderboardFade,
             settings.ShowPlayer,
+            settings.Layout,
+            settings.Font,
+            version = Reworks.AppVersion,
         }, json);
         broadcast(lastSettings);
     }

@@ -9,6 +9,7 @@
   // Inside the leaderboard layout (?corner) it stays see-through: that page brings its own background.
   if (!location.search.includes('corner') && !window.obsstudio && !/OBS/.test(navigator.userAgent)) document.documentElement.classList.add('browser');
 </script>
+<script src="/parts.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo:wght@400;500;600;700&display=swap">
@@ -53,6 +54,7 @@
     padding: 14px 16px 14px;
     transition: opacity 0.4s ease;
   }
+  .card { opacity: var(--opacity, 1); }
   .card.hidden { opacity: 0; }
   .map { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; }
@@ -63,7 +65,7 @@
   .mods { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); flex: none; }
   .graph { display: block; width: 100%; height: 64px; margin: 10px 0 12px; }
   .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-  .pp { font-size: 44px; line-height: 0.9; font-weight: 700; letter-spacing: -0.02em; }
+  .pp { color: var(--number, inherit); font-size: 44px; line-height: 0.9; font-weight: 700; letter-spacing: -0.02em; }
   .pp small { font-size: 18px; font-weight: 600; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
   /* Above the "pp" on the small card, where there's no room beside it. */
   .pp { position: relative; white-space: nowrap; }
@@ -107,6 +109,11 @@
   body.corner .topline { justify-content: space-between; flex-direction: row-reverse; }
   body.corner .stats { justify-content: space-between; font-size: 17px; }
   body.corner .cmp, body.corner .rework { font-size: 15px; }
+  /* The layout editor can make it narrower, and wide enough for one line under the graph. */
+  body.corner .stats { flex-wrap: wrap; row-gap: 2px; }
+  body.corner .wide .row { flex-direction: row; align-items: flex-end; }
+  body.corner .wide .topline { justify-content: flex-end; flex-direction: row; }
+  body.corner .wide .stats { justify-content: flex-end; gap: 2px 22px; }
 </style>
 </head>
 <body>
@@ -124,7 +131,7 @@
     <path id="pastLine" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke" clip-path="url(#played)"/>
     <line id="cursor" x1="0" x2="0" y1="0" y2="64" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke" opacity="0"/>
   </svg>
-  <div class="row">
+  <div class="row" id="row">
     <div id="ppCol">
       <div class="pp" id="ppBox"><span id="pp">0</span><small>pp</small><small class="off" id="ifRanked">if ranked</small></div>
       <div class="cmp off" id="cmpPp">live <span id="livePp">0</span>pp <span id="diffPp"></span></div>
@@ -262,16 +269,40 @@ function setLive(l) {
   setProgress(l.time ?? 0);
 }
 
+let version = null, size = '', settings = null;
+// The leaderboard page's editor calls this too.
+function placeCard(p) {
+  const look = () => $('card').style.width + $('card').style.fontFamily, was = look();
+  place($('card'), p);
+  if (settings) {
+    dress($('card'), p?.look, settings);
+    $('card').style.borderColor = (p?.look?.backgroundOpacity ?? settings.backgroundOpacity) === 0 ? 'transparent' : '';
+  }
+  $('card').classList.toggle('wide', p?.width >= 560);
+  // Squeezed all the way down, the graph is gone.
+  $('graph').style.height = p?.height != null ? `${p.height}px` : '';
+  $('graph').style.display = p?.height === 0 ? 'none' : '';
+  $('row').style.marginTop = p?.height === 0 ? '10px' : '';
+  if (look() !== was) scrollTitle();
+  if (!p) $('card').style.transform = size;
+  $('card').style.visibility = p && !p.show ? 'hidden' : '';
+}
+
 function setSettings(st) {
+  // OBS keeps pages open for days: after an app update, get the new one.
+  if (version && version !== st.version) location.reload();
+  version = st.version;
+  settings = st;
   const root = document.documentElement.style;
   root.setProperty('--accent', st.accent);
-  const [r, g, b] = [1, 3, 5].map(i => parseInt(st.accent.slice(i, i + 2), 16));
-  root.setProperty('--accent-dim', `rgba(${r}, ${g}, ${b}, 0.22)`);
+  root.setProperty('--accent-dim', rgba(st.accent, 22));
   document.body.classList.toggle('track', st.theme === 'track');
-  const base = st.theme === 'track' ? '26, 26, 29' : '14, 15, 20';
-  root.setProperty('--panel', `rgba(${base}, ${st.backgroundOpacity / 100})`);
-  $('card').style.borderColor = st.backgroundOpacity === 0 ? 'transparent' : '';
-  $('card').style.transform = `scale(${st.scalePercent / 100})`;
+  root.setProperty('--panel', rgba(themeLook(st).background, st.backgroundOpacity));
+  size = `scale(${st.scalePercent / 100})`;
+  // The layout page places its card itself, since only it knows when the editor is dragging.
+  if (!corner) placeCard(null);
+  else parent.applyLayout?.();
+  document.body.style.fontFamily = fontStack(st.font);
   $('mapRow').classList.toggle('off', !st.showTitle);
   $('graph').classList.toggle('off', !st.showGraph);
   $('ppCol').classList.toggle('off', !st.showPp);
