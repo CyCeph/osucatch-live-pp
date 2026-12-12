@@ -44,6 +44,28 @@ internal sealed class MainWindow : Form
         urlRow.Controls.Add(button("Preview", () => Process.Start(new ProcessStartInfo(url + "?demo") { UseShellExecute = true })));
         root.Controls.Add(urlRow);
 
+        root.Controls.Add(heading("Or the leaderboard layout, with the pp card (1920 x 1080)"));
+        var boardRow = row();
+        boardRow.Controls.Add(new TextBox { Text = url + "leaderboard", ReadOnly = true, Width = 220, TabStop = false });
+        boardRow.Controls.Add(button("Copy", () => Clipboard.SetText(url + "leaderboard")));
+        boardRow.Controls.Add(button("Preview", () => Process.Start(new ProcessStartInfo(url + "leaderboard?demo") { UseShellExecute = true })));
+        boardRow.Controls.Add(button("Refresh scores", server.Leaderboard.Refresh));
+        root.Controls.Add(boardRow);
+        var boardStatus = new Label { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = SystemColors.GrayText, Text = "No scores read for this map yet." };
+        root.Controls.Add(boardStatus);
+        var sortRow = row();
+        sortRow.Controls.Add(new Label { Text = "Sort by", AutoSize = true, Margin = new Padding(0, 7, 6, 0) });
+        var sort = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 80 };
+        sort.Items.AddRange(["pp", "score"]);
+        sort.SelectedIndex = settings.LeaderboardSort == "score" ? 1 : 0;
+        sort.SelectedIndexChanged += (_, _) => { settings.LeaderboardSort = (string)sort.SelectedItem!; changed(); };
+        sortRow.Controls.Add(sort);
+        var fade = check("Fade out between plays", () => settings.LeaderboardFade, v => settings.LeaderboardFade = v);
+        fade.Margin = new Padding(16, 6, 0, 0);
+        sortRow.Controls.Add(fade);
+        root.Controls.Add(sortRow);
+        server.Leaderboard.StatusChanged += text => ui(() => boardStatus.Text = text);
+
         root.Controls.Add(heading("Show"));
         root.Controls.Add(check("Map title", () => settings.ShowTitle, v => settings.ShowTitle = v));
         root.Controls.Add(check("Difficulty graph", () => settings.ShowGraph, v => settings.ShowGraph = v));

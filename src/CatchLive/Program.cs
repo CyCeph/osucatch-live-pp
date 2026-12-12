@@ -31,9 +31,12 @@ internal static class Program
             return 0;
         }
 
+        // osucatch-live-pp --port <port>: a test copy beside the running one, which never saves settings.
+        int? testPort = args.Length == 2 && args[0] == "--port" ? int.Parse(args[1]) : null;
+
         // One copy at a time: a second one would only fail to get the overlay port, so it shows the open window instead.
         using var single = new Mutex(false, @"Local\osucatch-live-pp");
-        if (!acquire(single, args.Contains(UpdatedArg) ? 15000 : 0))
+        if (testPort == null && !acquire(single, args.Contains(UpdatedArg) ? 15000 : 0))
         {
             nint other = FindWindow(null, "osu!catch Live PP");
             if (other != 0)
@@ -46,6 +49,7 @@ internal static class Program
 
         Updater.CleanUp();
         var settings = Settings.Load();
+        if (testPort != null) { settings.Port = testPort.Value; settings.ReadOnly = true; }
         var server = new Server(settings);
         Application.EnableVisualStyles();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);

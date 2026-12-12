@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>osu!catch Live PP: leaderboard</title>
+<script>
+  if (!window.obsstudio && !/OBS/.test(navigator.userAgent)) document.documentElement.classList.add('browser');
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --panel: rgba(14, 15, 20, 0.78);
+    --text: #f4f5f7;
+    --muted: #b4b9c4;
+    --accent: #7fd4ff;
+    --miss: #ff8793;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  html.browser, html.browser body { background: #0b0c10; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--text); font-variant-numeric: tabular-nums; }
+  body.track { font-family: "Exo", Arial, Helvetica, sans-serif; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  /* osu!'s playfield starts 384px in on a 1920x1080 screen, and fruits at its edge stick out past that. */
+  #board { position: absolute; left: 12px; top: 180px; width: 328px; opacity: 0; transition: opacity 0.4s ease; }
+  #board.on { opacity: 1; }
+  #caption, #outside { font-size: 15px; font-weight: 600; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
+  #caption { margin: 0 0 8px 6px; }
+  #outside { width: 100%; }
+  #rows { position: relative; overflow: hidden; }
+  #outside { position: absolute; left: 0; text-align: center; opacity: 0; transition: opacity 0.2s; }
+  #outside.on { opacity: 1; }
+  .row {
+    position: absolute; left: 0; top: 0; width: 328px; height: 68px;
+    display: grid; grid-template-columns: 42px 52px 1fr; column-gap: 7px; align-items: center;
+    padding-right: 10px; border-radius: 10px; background: var(--panel);
+    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* The other players step back a little, so the play itself stands out. */
+  .row:not(.me) > .place, .row:not(.me) > .avatar, .row:not(.me) > .info { opacity: 0.8; }
+  /* Under the rank: osu!'s own mod icons, dark glyphs on the mod type's colour. Not beside the row,
+     where they would cover fruits at the playfield's edge. */
+  .mods { display: flex; justify-content: center; height: 16px; margin-top: 3px; }
+  .mods:empty { display: none; }
+  .mod + .mod { margin-left: -2px; }
+  .mods.many .mod + .mod { margin-left: -12px; }
+  .mod { height: 16px; width: 23px; flex: none; display: grid; place-items: center; background: #ff6666; clip-path: polygon(0 50%, 22% 0, 78% 0, 100% 50%, 78% 100%, 22% 100%); font-size: 9px; font-weight: 800; color: #222; }
+  .mod:not(:only-child) { height: 14px; width: 20px; }
+  .mod.easier { background: #b2ff66; }
+  .mod.other { background: #c9ced8; }
+  .mod i { width: 100%; height: 100%; background: #222; mask-size: 100% 100%; }
+  .rank { text-align: center; font-size: 20px; font-weight: 700; color: var(--muted); }
+  .avatar { position: relative; width: 52px; height: 52px; }
+  .pic { width: 52px; height: 52px; border-radius: 9px; background: #2a2d36 center / cover; display: grid; place-items: center; font-size: 24px; font-weight: 700; color: var(--muted); }
+  .grade {
+    position: absolute; right: -5px; bottom: -4px; min-width: 24px; height: 22px; padding: 0 4px; border-radius: 7px;
+    display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #14151a; background: #ffd54a; border: 2px solid #14151a;
+  }
+  .grade.XH, .grade.SH { background: #e3e9f2; }
+  .grade.A { background: #7ee28f; }
+  .grade.B { background: #7fb8ff; }
+  .grade.C { background: #d79bff; }
+  .grade.D { background: #ff8089; }
+  .info { min-width: 0; padding-left: 4px; }
+  .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .name { font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .pp { font-size: 22px; font-weight: 700; }
+  .pp small { font-size: 14px; font-weight: 600; color: var(--muted); }
+  .sub { font-size: 15px; font-weight: 600; color: var(--muted); gap: 6px; }
+  .miss { color: var(--miss); }
+  .me { z-index: 2; background: color-mix(in srgb, var(--accent) 28%, rgba(14, 15, 20, 0.94)); box-shadow: inset 5px 0 0 var(--accent); }
+  .me .rank, .me .sub, .me .pp small { color: var(--text); }
+  .me .mods { margin-left: 5px; } /* clear of the marker bar */
+  .me .miss { color: #ffb0b8; }
+  .rank.far { font-size: 16px; padding-left: 4px; }
+  .row.old > .avatar, .row.old > .info, .row.old .mods { opacity: 0.45; }
+  .row.old .rank { font-size: 14px; line-height: 1.1; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div id="caption"></div>
+  <div id="rows"><div id="outside">Outside the top 100</div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const ROW = 74, VISIBLE = 8, GAP = 30;
+const demo = new URLSearchParams(location.search).has('demo');
+
+// The pp card is the normal overlay page, placed bottom right.
+const card = document.createElement('iframe');
+card.src = '/?corner' + (demo ? '&demo' : '');
+document.body.prepend(card);
+$('outside').style.top = `${ROW * (VISIBLE - 1) + 1}px`;
+
+let map = null, board = { beatmapId: 0, scores: [] }, live = null;
+const rows = new Map(); // score id -> row
+let me = null, shownPp = 0;
+let sortBy = 'pp', fade = true;
+const value = s => sortBy === 'score' ? s.score : s.pp ?? -1;
+
+const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const short = n => n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n);
+const gradeText = { XH: 'SS', X: 'SS', SH: 'S' };
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+function makeRow(extra) {
+  const el = document.createElement('div');
+  el.className = `row ${extra}`;
+  el.innerHTML = '<div class="place"><div class="rank"></div><div class="mods"></div></div><div class="avatar"><div class="pic"></div><div class="grade"></div></div>'
+    + '<div class="info"><div class="line"><span class="name"></span><span class="pp"><span></span><small>pp</small></span></div>'
+    + '<div class="line sub"><span class="score"></span><span class="combo"></span><span class="miss"></span><span class="acc"></span></div></div>';
+  $('rows').append(el);
+  const q = s => el.querySelector(s);
+  return { el, rank: q('.rank'), pic: q('.pic'), grade: q('.grade'), name: q('.name'), pp: q('.pp span'), unit: q('.pp small'),
+    score: q('.score'), combo: q('.combo'), miss: q('.miss'), acc: q('.acc'), mods: q('.mods') };
+}
+
+function fill(row, s) {
+  setText(row.name, s.username);
+  setText(row.score, short(s.score));
+  setText(row.combo, `${s.combo.toLocaleString('en-US')}x`);
+  setText(row.miss, s.misses ? String(s.misses) : '');
+  showMods(row, s.mods);
+  setText(row.acc, `${(Math.floor(s.accuracy * 10000 + 1e-6) / 100).toFixed(2)}%`);
+  setText(row.grade, gradeText[s.grade] ?? s.grade);
+  row.grade.className = `grade ${s.grade}`;
+  row.avatarUrl = s.avatarUrl;
+  if (!s.avatarUrl) {
+    row.pic.style.backgroundImage = '';
+    row.picUrl = null;
+    setText(row.pic, s.username[0]?.toUpperCase() ?? '');
+  }
+}
+
+const modIcons = { HD: 'hidden', HR: 'hard-rock', DT: 'double-time', FL: 'flashlight', EZ: 'easy', HT: 'half-time' };
+function showMods(row, mods) {
+  const key = mods.join();
+  if (row.modKey === key) return;
+  row.modKey = key;
+  row.mods.classList.toggle('many', mods.length > 2);
+  row.mods.replaceChildren(...mods.slice(0, 4).map(m => {
+    const el = document.createElement('div');
+    el.className = `mod ${m === 'EZ' || m === 'HT' ? 'easier' : modIcons[m] ? '' : 'other'}`;
+    if (modIcons[m]) {
+      const glyph = document.createElement('i');
+      glyph.style.maskImage = `url(/mods/${modIcons[m]}.png)`;
+      el.append(glyph);
+    } else el.textContent = m;
+    return el;
+  }));
+}
+
+// Pictures load only for rows on screen, or about to be.
+function showAvatar(row) {
+  if (!row.avatarUrl || row.picUrl === row.avatarUrl) return;
+  row.picUrl = row.avatarUrl;
+  row.pic.style.backgroundImage = `url("${row.avatarUrl}")`;
+  setText(row.pic, '');
+}
+
+function setBoard(b) {
+  board = { beatmapId: b.beatmapId, scores: [...b.scores].sort((x, y) => value(y) - value(x)) };
+  for (const r of rows.values()) r.el.remove();
+  rows.clear();
+  for (const s of board.scores) {
+    const row = makeRow('');
+    fill(row, s);
+    // "~": osu! hasn't worked the pp out yet, so the app did.
+    setText(row.pp, s.pp == null ? '-' : `${s.estimated ? '~' : ''}${Math.round(s.pp)}`);
+    if (s.pp == null) row.unit.textContent = '';
+    rows.set(s.id, row);
+  }
+  layout(true);
+}
+
+function liveGrade(l) {
+  const a = l.accuracy;
+  const g = a >= 100 ? 'X' : a > 98 ? 'S' : a > 94 ? 'A' : a > 90 ? 'B' : a > 85 ? 'C' : 'D';
+  return l.silver && (g === 'X' || g === 'S') ? g + 'H' : g;
+}
+
+function layout(jump) {
+  // Nothing at all until this map's scores are here. With fading on, only during a play.
+  // Once hidden nothing moves, except for the results screen's final numbers as it fades out.
+  const playing = live?.status === 'Playing';
+  const visible = !!live?.connected && (playing && !live.ended || !fade) && map?.beatmapId === board.beatmapId && board.scores.length > 0;
+  if (visible && !$('board').classList.contains('on')) jump = true;
+  $('board').classList.toggle('on', visible);
+  if (!visible && !live?.ended) return;
+
+  const full = board.scores.length >= 100;
+  setText($('caption'), !full ? `All ${board.scores.length} scores, sorted by ${sortBy}` : sortBy === 'score' ? 'Top 100 by score' : 'Top 100 by score, sorted by pp');
+
+  if (playing && !me) { me = makeRow('me'); jump = true; }
+  if (!playing && me) { me.el.remove(); me = null; jump = true; }
+  const player = live.player || live.localPlayer || '';
+
+  const list = board.scores.map(s => ({ row: rows.get(s.id), value: value(s), old: playing && same(s.username, player) }));
+  let outside = false, mine = 0;
+  if (playing) {
+    // The place to take: above the first score this play beats, not counting the player's own old one.
+    const mineValue = value({ pp: live.rankPp, score: live.score });
+    mine = list.findIndex(x => !x.old && x.value < mineValue);
+    if (mine < 0) mine = list.length;
+    outside = full && !list.slice(mine).some(x => !x.old && x.value >= 0);
+    if (outside) mine = list.length;
+    fill(me, { username: player, score: live.score, combo: live.maxCombo, misses: live.misses, accuracy: live.accuracy / 100, grade: liveGrade(live), avatarUrl: live.avatar,
+      mods: map.mods === 'NM' ? [] : map.mods.match(/../g) });
+    list.splice(mine, 0, { row: me, value: mineValue });
+  }
+
+  let rank = 0;
+  for (const x of list) {
+    x.row.el.classList.toggle('old', !!x.old);
+    setText(x.row.rank, x.old ? (same(player, live.localPlayer) ? 'your best' : 'best score') : x.row === me && outside ? '100+' : x.value < 0 ? '-' : String(++rank));
+  }
+
+  me?.rank.classList.toggle('far', me.rank.textContent.length > 2);
+
+  const start = Math.max(0, Math.min(list.length - VISIBLE, mine - (VISIBLE >> 1)));
+  list.forEach((x, i) => {
+    const y = (i - start) * ROW + (outside && x.row === me ? GAP : 0);
+    if (jump) x.row.el.style.transition = 'none';
+    x.row.el.style.transform = `translateY(${y}px)`;
+    if (i >= start - 4 && i < start + VISIBLE + 4) showAvatar(x.row);
+  });
+  if (jump) {
+    void $('rows').offsetHeight;
+    for (const x of list) x.row.el.style.transition = '';
+  }
+  $('rows').style.height = `${ROW * VISIBLE - 6 + (outside ? GAP : 0)}px`;
+  $('outside').classList.toggle('on', outside);
+}
+
+function setLive(l) {
+  // A retry: start from nothing at once instead of counting down.
+  const retry = !!live && l.status === 'Playing' && (l.time ?? 0) < (live.time ?? 0) - 1000;
+  live = l;
+  if (retry || l.rankPp === 0 && l.status === 'Playing') shownPp = 0;
+  layout(retry);
+}
+
+function tick() {
+  if (me && live.status === 'Playing') {
+    shownPp += (live.rankPp - shownPp) * 0.25;
+    if (Math.abs(live.rankPp - shownPp) < 0.05) shownPp = live.rankPp;
+    setText(me.pp, String(Math.round(shownPp)));
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function setSettings(st) {
+  const root = document.documentElement.style;
+  root.setProperty('--accent', st.accent);
+  if (st.leaderboardSort !== sortBy) { sortBy = st.leaderboardSort; setBoard(board); }
+  if (st.leaderboardFade !== fade) { fade = st.leaderboardFade; layout(false); }
+  document.body.classList.toggle('track', st.theme === 'track');
+  root.setProperty('--panel', `rgba(${st.theme === 'track' ? '26, 26, 29' : '14, 15, 20'}, ${st.backgroundOpacity / 100})`);
+}
+
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws?leaderboard`);
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'settings') setSettings(msg);
+    else if (msg.type === 'map') { map = msg; layout(true); }
+    else if (msg.type === 'leaderboard') setBoard(msg);
+    else if (msg.type === 'live' && !demo) setLive(msg);
+  };
+  ws.onclose = () => setTimeout(connect, 1000);
+}
+
+// ?demo: a pretend play in step with the pp card's, among the map's real scores once they're read and made-up ones until then.
+function demoBoard() {
+  return { beatmapId: map.beatmapId, scores: Array.from({ length: 100 }, (_, i) => ({
+    id: -i - 1, username: `Player ${i + 1}`, avatarUrl: '', grade: i < 12 ? 'X' : i < 70 ? 'S' : 'A', score: Math.round(4e8 * Math.pow(0.985, i)),
+    combo: Math.round(map.maxCombo * (i < 40 ? 1 : 0.7)), misses: i < 40 ? 0 : i % 7, accuracy: 1 - i * 0.0004, mods: i % 3 ? ['HR'] : ['HD', 'HR'], pp: map.ssPp * Math.pow(0.993, i) })) };
+}
+if (demo) setInterval(() => {
+  if (!map) return;
+  if (board.beatmapId !== map.beatmapId || !board.scores.length) setBoard(demoBoard());
+  const f = (Date.now() / 20000) % 1, misses = f > 0.62 ? 2 : f > 0.35 ? 1 : 0;
+  setLive({ connected: true, status: 'Playing', time: f * 1e5, player: 'You', localPlayer: 'You', avatar: null, silver: false,
+    rankPp: map.ssPp * Math.pow(f, 1.6) * (misses ? 0.93 : 1), score: Math.round(3.8e8 * f * f), accuracy: 99.6 - misses * 0.4, misses, maxCombo: Math.round(map.maxCombo * f) });
+}, 100);
+connect();
+</script>
+</body>
+</html>

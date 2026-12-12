@@ -12,7 +12,9 @@ public record GameState(
     string? OsuFile,
     int Mods,
     Hits? Hits,
-    int Combo);
+    int Combo,
+    string Player,
+    int Score);
 
 /// <summary>
 /// Reads osu!stable's game state from its memory. Read-only: nothing in osu! is written or hooked.
@@ -23,6 +25,9 @@ public sealed class StableReader : IDisposable
     private ProcessMemory? memory;
     private long baseSig, statusSig, playTimeSig, menuModsSig, rulesetsSig;
     private string? songsFolder;
+
+    /// <summary>The name osu! is signed in with, from its settings file.</summary>
+    public string LocalPlayer { get; private set; } = "";
 
     public bool Connected => memory is { HasExited: false } && baseSig != 0;
 
@@ -63,13 +68,15 @@ public sealed class StableReader : IDisposable
 
         int mods = menuModsSig != 0 ? m.Int(m.Ptr(menuModsSig + 0x9)) ?? 0 : 0;
         Hits? hits = null;
-        int combo = 0;
+        int combo = 0, points = 0;
+        string player = "";
 
-        if (status == OsuStatus.Playing)
+        if (status is OsuStatus.Playing or OsuStatus.Results)
         {
             uint ruleset = m.Ptr(m.Ptr(rulesetsSig - 0xB) + 0x4);
-            uint gameplay = ruleset != 0 ? m.Ptr(ruleset + 0x64) : 0;
-            uint score = gameplay != 0 ? m.Ptr(gameplay + 0x38) : 0;
+            // The results screen holds its score directly; a play keeps it on the gameplay object.
+            uint holder = status == OsuStatus.Results || ruleset == 0 ? ruleset : m.Ptr(ruleset + 0x64);
+            uint score = holder != 0 ? m.Ptr(holder + 0x38) : 0;
             if (score != 0)
             {
                 // Catch's hit counts in stable's slots: 300 fruits, 100 droplets, 50 tiny droplets,
@@ -78,6 +85,9 @@ public sealed class StableReader : IDisposable
                 int katu = m.UShort(score + 0x90) ?? 0, miss = m.UShort(score + 0x92) ?? 0;
                 combo = m.UShort(score + 0x94) ?? 0;
                 int maxCombo = m.UShort(score + 0x68) ?? 0;
+                // Whose play this is: the replay's player while watching one.
+                player = m.String(score + 0x28) ?? "";
+                points = m.Int(score + 0x78) ?? 0;
                 hits = new Hits(n300, n100, n50, katu, miss, maxCombo);
 
                 // The score's mods are stored xor-ed with a key next to them.
@@ -86,27 +96,29 @@ public sealed class StableReader : IDisposable
             }
         }
 
-        return new GameState(status, playTime, id, md5, osuFile, mods, hits, combo);
+        return new GameState(status, playTime, id, md5, osuFile, mods, hits, combo, player, points);
     }
 
     /// <summary>osu!'s Songs folder: BeatmapDirectory from the user's osu!.*.cfg, else Songs next to osu!.exe.</summary>
-    private static string? findSongsFolder(Process process)
+    private string? findSongsFolder(Process process)
     {
         string? exe = null;
         try { exe = process.MainModule?.FileName; } catch { }
         string? dir = exe != null ? Path.GetDirectoryName(exe) : null;
         if (dir == null) return null;
+        string? songs = null;
 
         foreach (var cfg in Directory.GetFiles(dir, "osu!.*.cfg"))
         {
             foreach (var line in File.ReadLines(cfg))
             {
+                if (LocalPlayer == "" && line.StartsWith("Username", StringComparison.Ordinal)) LocalPlayer = line[(line.IndexOf('=') + 1)..].Trim();
                 if (!line.StartsWith("BeatmapDirectory", StringComparison.Ordinal)) continue;
                 string value = line[(line.IndexOf('=') + 1)..].Trim();
-                if (value.Length > 0) return Path.IsPathRooted(value) ? value : Path.Combine(dir, value);
+                if (value.Length > 0) songs ??= Path.IsPathRooted(value) ? value : Path.Combine(dir, value);
             }
         }
-        return Path.Combine(dir, "Songs");
+        return songs ?? Path.Combine(dir, "Songs");
     }
 
     /// <summary>osu!stable's mod bits as a mod key (HDHRDT); NC counts as DT, and mods that don't change pp are left out.</summary>

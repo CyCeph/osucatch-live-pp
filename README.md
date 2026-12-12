@@ -7,6 +7,7 @@
 - **Current pp**, and what you'd get if you FC from here
 - **A difficulty graph** of the map that fills in as you play
 - **Stars, accuracy, misses and combo**, updated live
+- **A live leaderboard layout** for videos and streams: your play climbs the map's top 100 as you go
 - **Proposed pp reworks** and pre-2020 pp, if you're curious how your play would do under them
 
 Free and open source, for Windows and osu!stable. It only reads osu!'s memory, like tosu does, and never changes the game.
@@ -25,6 +26,22 @@ That's it. Play a catch map and the overlay fills in. To set it up without playi
 
 > [!NOTE]
 > Windows may say "Windows protected your PC" the first time, because the app isn't signed. Click **More info**, then **Run anyway**.
+
+## Leaderboard layout
+
+A second overlay for full-screen videos and streams: the map's top 100 on the left, with your play climbing it live, and the pp card at the bottom right.
+
+<img src="docs/leaderboard.png" alt="The leaderboard: eight players with avatar, grade, mods, score, combo, misses, accuracy and pp, and the current play highlighted among them" width="352">
+
+Copy its URL from the app window (`http://localhost:24051/leaderboard`) into a Browser Source with Width 1920 and Height 1080.
+
+- **Sort by** pp or score, in the app window.
+- **Replays work too**: the climbing row gets the replay player's name and avatar.
+- **Already on the leaderboard?** Your old score stays as a dimmed "your best" row.
+- **It fades out between plays**, so it never covers the results screen. Untick **Fade out between plays** to keep it up.
+- **Scores are at most 2 minutes old** when a play starts, and stay put while you play. **Refresh scores** reads them again right away.
+
+osu! only gives out the top 100 scores of a map, so below that it says "Outside the top 100". A "~" before someone's pp means osu! hasn't worked it out yet and the app did; "-" means osu! gives that score no pp.
 
 ## Is the pp right?
 
@@ -74,6 +91,8 @@ When a new version is out, the app window shows **Update available**. One click 
 
 **Is it safe to use with osu!?** It only reads osu!'s memory, the same way other stream overlays (like tosu) do. It never writes to osu! or changes the game.
 
+**Does it send anything anywhere?** It checks GitHub for updates. While the leaderboard layout is open, or when you click Refresh scores, it asks track.cyceph.xyz for the selected map's scores, and sends the player's name once to look up their avatar. Nothing else leaves your PC.
+
 **The window says "Waiting for osu!...".** Make sure osu!stable is running. If you run osu! as administrator, run this app as administrator too.
 
 **The overlay is blank in OBS.** Check the app is running and the Browser Source URL matches the one in the app window. If you changed the port, restart the app.
@@ -100,4 +119,4 @@ The rework calculators are built from each rework's osu! fork by GitHub Actions 
 
 ## License
 
-MIT. osu!'s calculators belong to ppy, under their own MIT license.
+MIT. osu!'s calculators belong to ppy, under their own MIT license. The mod icons come from [ppy/osu-resources](https://github.com/ppy/osu-resources) (CC BY-NC 4.0).

@@ -6,7 +6,8 @@
 <script>
   // OBS's browser source has window.obsstudio (and "OBS" in its user agent); anywhere else, the
   // see-through page would show the browser's white, so it gets a dark background instead.
-  if (!window.obsstudio && !/OBS/.test(navigator.userAgent)) document.documentElement.classList.add('browser');
+  // Inside the leaderboard layout (?corner) it stays see-through: that page brings its own background.
+  if (!location.search.includes('corner') && !window.obsstudio && !/OBS/.test(navigator.userAgent)) document.documentElement.classList.add('browser');
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -83,6 +84,20 @@
   .fc .cmp { font-size: 12px; margin-left: 6px; }
   .up { color: var(--good); }
   .down { color: var(--miss); }
+  /* Bottom right of the 1920x1080 leaderboard layout, narrow enough to stay beside the playfield
+     and above osu!'s chat buttons and frame time. */
+  body.corner { padding: 0; }
+  body.corner .card { position: fixed; right: 12px; bottom: 72px; width: 328px; transform-origin: bottom right; }
+  body.corner .title { font-size: 16px; }
+  body.corner .mods, body.corner .fc { font-size: 18px; }
+  body.corner #fcLabel { font-size: 15px; }
+  body.corner .graph { height: 76px; }
+  body.corner .row { flex-direction: column; align-items: stretch; }
+  body.corner .pp { font-size: 64px; }
+  body.corner .pp small { font-size: 26px; }
+  body.corner .topline { justify-content: space-between; flex-direction: row-reverse; }
+  body.corner .stats { justify-content: space-between; font-size: 17px; }
+  body.corner .cmp, body.corner .rework { font-size: 15px; }
 </style>
 </head>
 <body>
@@ -120,9 +135,11 @@
   </div>
 </div>
 <script>
+const corner = location.search.includes('corner');
+if (corner) document.body.classList.add('corner');
 const $ = id => document.getElementById(id);
 const W = 400, H = 64;
-let map = null;
+let map = null, last = null, fade = true;
 const keys = ['pp', 'fcPp', 'livePp', 'liveFcPp'];
 const shown = { pp: 0, fcPp: 0, livePp: 0, liveFcPp: 0 }, target = { ...shown };
 let comparing = false;
@@ -169,7 +186,7 @@ function setMap(m) {
   $('future').setAttribute('d', d);
   $('past').setAttribute('d', d);
   $('pastLine').setAttribute('d', d.replace(/^M0 64 L/, 'M').replace(/ L400 64 Z$/, ''));
-  $('card').classList.remove('hidden');
+  if (!corner) $('card').classList.remove('hidden');
 }
 
 // The graph fills in up to where the music is: the play, or the song select preview.
@@ -184,7 +201,9 @@ function setProgress(time) {
 }
 
 function setLive(l) {
-  if (!l.connected) { $('card').classList.add('hidden'); return; }
+  last = l;
+  // Unless that's turned off, the leaderboard layout is only up during a play, and fades out with the final numbers.
+  if (!l.connected || (corner && fade && (l.status !== 'Playing' || l.ended))) { $('card').classList.add('hidden'); return; }
   if (map) $('card').classList.remove('hidden');
   const playing = l.status === 'Playing';
   target.pp = l.pp;
@@ -217,6 +236,8 @@ function setSettings(st) {
   $('ppCol').classList.toggle('off', !st.showPp);
   $('fcLine').classList.toggle('off', !st.showFcPp);
   $('statsRow').classList.toggle('off', !st.showStats);
+  fade = st.leaderboardFade;
+  if (last) setLive(last);
 }
 
 function tick() {
@@ -256,11 +277,10 @@ function connect() {
 // ?demo plays a pretend run over the current map, to set the overlay up in OBS without playing.
 const demo = new URLSearchParams(location.search).has('demo');
 if (demo) {
-  let t0 = performance.now();
   setInterval(() => {
     if (!map) return;
     const span = graphEnd() - graphStart();
-    const f = ((performance.now() - t0) / 20000) % 1;
+    const f = (Date.now() / 20000) % 1;
     const misses = f > 0.62 ? 2 : f > 0.35 ? 1 : 0;
     setLive({ connected: true, status: 'Playing', time: graphStart() + f * span, pp: map.ssPp * Math.pow(f, 1.6) * (misses ? 0.93 : 1),
       fcPp: map.ssPp * 0.985, livePp: map.rework ? map.ssPp * Math.pow(f, 1.6) * 1.3 : null, liveFcPp: map.rework ? map.ssPp * 1.28 : null, stars: map.stars * Math.min(1, 0.6 + f), accuracy: 99.6 - misses * 0.4, misses, combo: Math.round(map.maxCombo * f) % 700 });

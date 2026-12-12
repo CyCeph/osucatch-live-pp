@@ -38,6 +38,12 @@ To make it bigger or smaller, change **Size (%)** in the app window rather than 
 
 **Streamlabs Desktop:** the same steps work: **+** in Sources, then **Browser Source**.
 
+### Or use the leaderboard layout
+
+For full-screen videos or streams there's a second overlay: the map's top 100 with your play climbing it, plus the pp card. It already includes the pp card, so use it instead of the small overlay, not on top of it.
+
+Follow the same steps, but copy the **leaderboard** URL from the app window (`http://localhost:24051/leaderboard`), and set **Width** to `1920` and **Height** to `1080`. It only shows during a play, so it's normal that it's empty in song select.
+
 ## 4. Check it works
 
 The overlay stays invisible until the app is connected to osu! and you have a map selected, so an empty source right after adding it is normal.

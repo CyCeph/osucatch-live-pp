@@ -1,0 +1,209 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using CatchLive.Stable;
+
+namespace CatchLive;
+
+public record BoardScore(long Id, string Username, string AvatarUrl, string Grade, long Score, int Combo, int Misses, double Accuracy, string[] Mods, double? Pp, bool Estimated);
+
+public record Board(int BeatmapId, DateTime FetchedAt, BoardScore[] Scores);
+
+/// <summary>
+/// Decides when to ask track.cyceph.xyz for a map's top 100: after 2 seconds on a map in song select, at the
+/// start of each play or retry when the copy is over 2 minutes old, and on Refresh. <see cref="Step"/> is
+/// called from the game loop; only <see cref="Refresh"/> may be called from elsewhere.
+/// </summary>
+internal sealed class LeaderboardFeed
+{
+    private static readonly string site = Environment.GetEnvironmentVariable("CATCHLIVE_SITE") ?? "https://track.cyceph.xyz";
+    private static readonly TimeSpan settle = TimeSpan.FromSeconds(2), maxAge = TimeSpan.FromMinutes(2);
+    private static readonly HttpClient http = new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All })
+    {
+        DefaultRequestHeaders = { { "User-Agent", "osucatch-live-pp" } },
+        Timeout = TimeSpan.FromSeconds(15),
+    };
+
+    /// <summary>The map's scores changed: a new copy, or null when there is nothing to show for this map.</summary>
+    public event Action<Board?>? Changed;
+    /// <summary>A line for the window: when the scores were read, or why they couldn't be.</summary>
+    public event Action<string>? StatusChanged;
+    public Board? Current { get; private set; }
+
+    private readonly Dictionary<int, Board> boards = new();
+    private int beatmapId;
+    private DateTime mapSince, retryAt;
+    private bool wasPlaying;
+    private int lastTime;
+    private (int BeatmapId, Task<Board> Task)? fetch;
+    private volatile bool refresh;
+
+    public void Refresh() => refresh = true;
+
+    /// <param name="wanted">Whether a leaderboard page is open; without one, only Refresh reads scores.</param>
+    public void Step(GameState state, bool wanted)
+    {
+        var now = DateTime.UtcNow;
+        if (state.BeatmapId != beatmapId)
+        {
+            beatmapId = state.BeatmapId;
+            mapSince = now;
+            retryAt = default;
+            wasPlaying = false;
+            show(boards.GetValueOrDefault(beatmapId));
+            StatusChanged?.Invoke(Current != null ? readAt(Current) : "No scores read for this map yet.");
+        }
+
+        bool playing = state.Status == OsuStatus.Playing;
+        // A retry stays in the Playing state, but the music jumps back.
+        bool started = playing && (!wasPlaying || state.PlayTime < lastTime - 1000);
+        wasPlaying = playing;
+        lastTime = state.PlayTime;
+
+        if (fetch is { Task.IsCompleted: true } done)
+        {
+            fetch = null;
+            finish(done.BeatmapId, done.Task);
+        }
+        if (beatmapId <= 0)
+        {
+            if (refresh) StatusChanged?.Invoke("This map isn't on osu!'s website, so it has no leaderboard.");
+            refresh = false;
+            return;
+        }
+        if (fetch != null) return;
+
+        bool stale = Current == null || now - Current.FetchedAt > maxAge;
+        bool settled = state.Status == OsuStatus.SongSelect && now - mapSince >= settle;
+        // Without any scores yet, keep trying during the play; with a copy, the rows stay put until the next play.
+        bool due = wanted && stale && now >= retryAt && (started || (Current == null && (playing || settled)) || (settled && retryAt == default));
+        if (!refresh && !due) return;
+
+        bool skipCopy = refresh;
+        refresh = false;
+        if (skipCopy) StatusChanged?.Invoke("Reading scores...");
+        int id = beatmapId;
+        string? file = state.OsuFile;
+        fetch = (id, Task.Run(() => read(id, skipCopy, file)));
+    }
+
+    private void finish(int id, Task<Board> task)
+    {
+        if (task.IsCompletedSuccessfully)
+        {
+            if (boards.Count >= 50) boards.Clear();
+            boards[id] = task.Result;
+            if (id != beatmapId) return;
+            retryAt = DateTime.UtcNow;
+            show(task.Result);
+            StatusChanged?.Invoke(readAt(task.Result));
+            return;
+        }
+        if (id != beatmapId) return;
+        var error = task.Exception?.InnerException;
+        int wait = error is BusyException busy ? busy.RetryAfter : 30;
+        // A map osu! doesn't have won't appear by asking again.
+        retryAt = error is MissingException ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(wait);
+        StatusChanged?.Invoke(error switch
+        {
+            BusyException => $"The website is busy. Try again in {wait} seconds.",
+            MissingException => "osu! has no leaderboard for this map.",
+            _ => "Couldn't read scores from track.cyceph.xyz. Try again in a moment.",
+        });
+    }
+
+    private void show(Board? board)
+    {
+        Current = board;
+        Changed?.Invoke(board);
+    }
+
+    private static string readAt(Board board) => board.Scores.Length == 0
+        ? "Nobody has a score on this map yet."
+        : $"{board.Scores.Length} scores, read from osu! at {board.FetchedAt.ToLocalTime():HH:mm:ss}";
+
+    private sealed class BusyException(int retryAfter) : Exception { public int RetryAfter => retryAfter; }
+    private sealed class MissingException : Exception;
+
+    private static async Task<Board> read(int id, bool skipCopy, string? osuFile)
+    {
+        using var response = await http.GetAsync($"{site}/api/leaderboard?beatmapId={id}{(skipCopy ? "&refresh=1" : "")}");
+        if (response.StatusCode == HttpStatusCode.NotFound) throw new MissingException();
+        if (response.StatusCode is HttpStatusCode.ServiceUnavailable or HttpStatusCode.TooManyRequests)
+            throw new BusyException(Math.Clamp((int?)response.Headers.RetryAfter?.Delta?.TotalSeconds ?? 30, 1, 120));
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        // The copy's age by the website's own clock, so a wrong clock on this PC doesn't matter.
+        var fetchedAt = json.RootElement.GetProperty("fetchedAt").GetDateTime().ToUniversalTime();
+        var age = (response.Headers.Date?.UtcDateTime ?? DateTime.UtcNow) - fetchedAt;
+        if (age < TimeSpan.Zero) age = TimeSpan.Zero;
+
+        var maps = new Dictionary<string, MapPp>();
+        var scores = json.RootElement.GetProperty("scores").EnumerateArray().Select(s => parse(s, osuFile, maps)).ToArray();
+        return new Board(id, DateTime.UtcNow - age, scores);
+    }
+
+    private static BoardScore parse(JsonElement s, string? osuFile, Dictionary<string, MapPp> maps)
+    {
+        double? pp = s.GetProperty("pp") is { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : null;
+        bool estimated = false;
+        // osu! hasn't worked this score's pp out yet, so do it here. Null pp on a processed score means it gives none.
+        if (pp == null && s.TryGetProperty("statistics", out var statistics) && osuFile != null && ppMods(s.GetProperty("mods")) is { } key)
+        {
+            try
+            {
+                if (!maps.TryGetValue(key, out var map))
+                    maps[key] = map = new MapPp(File.ReadAllText(osuFile), MapPp.ParseMods(key));
+                int count(string name) => statistics.TryGetProperty(name, out var v) ? v.GetInt32() : 0;
+                pp = map.Update(new Hits(count("great"), count("large_tick_hit"), count("small_tick_hit"), count("small_tick_miss"),
+                    count("miss") + count("large_tick_miss"), s.GetProperty("combo").GetInt32())).Pp;
+                estimated = true;
+            }
+            catch { } // shown without pp until osu! has it
+        }
+        return new BoardScore(
+            s.GetProperty("id").GetInt64(), s.GetProperty("username").GetString()!, s.GetProperty("avatarUrl").GetString()!,
+            s.GetProperty("grade").GetString()!, s.GetProperty("score").GetInt64(), s.GetProperty("combo").GetInt32(),
+            s.GetProperty("misses").GetInt32(), s.GetProperty("accuracy").GetDouble(),
+            [.. s.GetProperty("mods").EnumerateArray().Select(m => m.GetProperty("acronym").GetString()!).Where(m => m != "CL").Select(m => m == "NC" ? "DT" : m)],
+            pp, estimated);
+    }
+
+    /// <summary>The mod key for the pp calculator, or null when osu! gives no pp for these mods (custom speeds, fun mods).</summary>
+    private static string? ppMods(JsonElement mods)
+    {
+        var names = new HashSet<string>();
+        foreach (var mod in mods.EnumerateArray())
+        {
+            string name = mod.GetProperty("acronym").GetString()!;
+            if (name is "CL" or "SD" or "PF" or "NF") continue;
+            if (name is not ("HD" or "HR" or "EZ" or "DT" or "NC" or "HT" or "DC" or "FL") || mod.TryGetProperty("settings", out _)) return null;
+            names.Add(name switch { "NC" => "DT", "DC" => "HT", _ => name });
+        }
+        string key = string.Concat(new[] { "HD", "EZ", "HR", "DT", "HT", "FL" }.Where(names.Contains));
+        return key == "" ? "NM" : key;
+    }
+
+    private readonly Dictionary<string, Task<string?>> avatars = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A player's avatar: from the map's scores when they're on it, else looked up once per name. Null until known.</summary>
+    public string? Avatar(string username)
+    {
+        if (username == "") return null;
+        if (Current?.Scores.FirstOrDefault(s => string.Equals(s.Username, username, StringComparison.OrdinalIgnoreCase)) is { } score) return score.AvatarUrl;
+        if (!avatars.TryGetValue(username, out var lookup))
+        {
+            avatars[username] = lookup = Task.Run(async () =>
+            {
+                try
+                {
+                    using var json = JsonDocument.Parse(await http.GetStringAsync($"{site}/api/player?username={Uri.EscapeDataString(username)}"));
+                    return (string?)string.Create(CultureInfo.InvariantCulture, $"https://a.ppy.sh/{json.RootElement.GetProperty("id").GetInt32()}");
+                }
+                catch { return null; }
+            });
+        }
+        return lookup.IsCompletedSuccessfully ? lookup.Result : null;
+    }
+}

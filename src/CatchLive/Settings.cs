@@ -12,6 +12,10 @@ public sealed class Settings
     public string PpMode { get; set; } = "live";
     /// <summary>With a rework selected, also show live pp and the difference.</summary>
     public bool CompareLive { get; set; }
+    /// <summary>What the leaderboard layout ranks by: "pp" or "score".</summary>
+    public string LeaderboardSort { get; set; } = "pp";
+    /// <summary>Fade the leaderboard layout out between plays, instead of keeping it up in song select and the menu.</summary>
+    public bool LeaderboardFade { get; set; } = true;
     public bool ShowTitle { get; set; } = true;
     public bool ShowGraph { get; set; } = true;
     public bool ShowPp { get; set; } = true;
@@ -28,6 +32,9 @@ public sealed class Settings
         ("track", "track.cyceph.xyz", "#ffd700", 90),
     ];
 
+    /// <summary>Set by --port: a test copy uses the saved settings but never changes them.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool ReadOnly { get; set; }
+
     private static readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "osucatch-live-pp", "settings.json");
     private static readonly JsonSerializerOptions json = new() { WriteIndented = true };
 
@@ -39,6 +46,7 @@ public sealed class Settings
 
     public void Save()
     {
+        if (ReadOnly) return;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(this, json));
     }

@@ -25,11 +25,13 @@ internal sealed class Server(Settings settings)
     public int ObsOverlays => obsClients.Count;
     public int BrowserOverlays => clients.Count - obsClients.Count;
     public int Port => settings.Port;
+    public LeaderboardFeed Leaderboard { get; } = new();
 
     private static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> clients = new();
     private readonly ConcurrentDictionary<WebSocket, bool> obsClients = new();
-    private volatile string? lastMap, lastLive, lastSettings;
+    private readonly ConcurrentDictionary<WebSocket, bool> boardClients = new();
+    private volatile string? lastMap, lastLive, lastSettings, lastBoard;
     private volatile ReworkCalculator? rework;
     private volatile bool reload;
 
@@ -81,9 +83,11 @@ internal sealed class Server(Settings settings)
                 string agent = context.Request.UserAgent ?? "";
                 if (agent.Contains("OBS", StringComparison.OrdinalIgnoreCase) || agent.Contains("Streamlabs", StringComparison.OrdinalIgnoreCase))
                     obsClients[socket] = true;
+                if (context.Request.Url.Query == "?leaderboard") boardClients[socket] = true;
                 SetupChanged?.Invoke();
                 if (lastSettings != null) await send(socket, gate, lastSettings);
                 if (lastMap != null) await send(socket, gate, lastMap);
+                if (lastBoard != null) await send(socket, gate, lastBoard);
                 if (lastLive != null) await send(socket, gate, lastLive);
                 var buffer = new byte[256];
                 while (socket.State == WebSocketState.Open)
@@ -95,10 +99,10 @@ internal sealed class Server(Settings settings)
                 return;
             }
 
-            string path = context.Request.Url?.AbsolutePath == "/" ? "index.html" : context.Request.Url!.AbsolutePath.TrimStart('/');
+            string path = context.Request.Url!.AbsolutePath switch { "/" => "index.html", "/leaderboard" => "leaderboard.html", var p => p.TrimStart('/') };
             using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("CatchLive.wwwroot." + path.Replace('/', '.'));
             if (resource == null) { context.Response.StatusCode = 404; context.Response.Close(); return; }
-            context.Response.ContentType = path.EndsWith(".html") ? "text/html; charset=utf-8" : "application/octet-stream";
+            context.Response.ContentType = path.EndsWith(".html") ? "text/html; charset=utf-8" : path.EndsWith(".png") ? "image/png" : "application/octet-stream";
             context.Response.Headers["Cache-Control"] = "no-store";
             await resource.CopyToAsync(context.Response.OutputStream);
             context.Response.Close();
@@ -110,6 +114,7 @@ internal sealed class Server(Settings settings)
     {
         clients.TryRemove(socket, out _);
         obsClients.TryRemove(socket, out _);
+        boardClients.TryRemove(socket, out _);
         SetupChanged?.Invoke();
     }
 
@@ -147,6 +152,8 @@ internal sealed class Server(Settings settings)
         MapPp? map = null;
         ReworkMap? reworkMap = null;
         bool? wasConnected = null;
+        bool played = false;
+        Leaderboard.Changed += publishBoard;
 
         while (true)
         {
@@ -171,9 +178,22 @@ internal sealed class Server(Settings settings)
             if (wasConnected != true) StatusChanged?.Invoke("Connected to osu!");
             wasConnected = true;
             setSetup(true, map != null);
-            // The results screen shows the finished play: keep the last numbers from gameplay
-            // rather than reading the score again, which isn't there in the same form anymore.
-            if (state.Status == OsuStatus.Results) return;
+            // The results screen's own counts are the real result: a replay can play back a droplet or two
+            // differently from the score it belongs to. Opening someone's score from song select isn't a play.
+            bool results = state.Status == OsuStatus.Results;
+            if (results && !played) return;
+            if (results && (map == null || state.Hits?.JudgedComboObjects != map.Full.MaxCombo || $"{state.Md5}|{StableReader.ModKey(state.Mods)}" != mapKey))
+            {
+                // Not readable (yet): keep the last numbers from the play.
+                if (lastLive?.Replace("\"ended\":false", "\"ended\":true") is { } final && final != lastLive)
+                {
+                    lastLive = final;
+                    broadcast(final);
+                }
+                return;
+            }
+            bool boardOpen = !boardClients.IsEmpty;
+            if (!results) Leaderboard.Step(state, boardOpen);
 
             string modKey = StableReader.ModKey(state.Mods);
             string key = $"{state.Md5}|{modKey}";
@@ -216,28 +236,44 @@ internal sealed class Server(Settings settings)
             if (map == null) return;
 
             var hits = state.Hits;
-            bool playing = state.Status == OsuStatus.Playing && hits != null;
+            bool playing = (results || state.Status == OsuStatus.Playing) && hits != null;
+            played = playing;
             var live = playing ? (reworkMap != null ? reworkMap.Update(hits!.Value) : map.Update(hits!.Value)) : null;
             // Compare mode: live pp next to the rework's, so the overlay can show the difference.
             bool compare = reworkMap != null && settings.CompareLive;
-            var livePp = compare && playing ? map.Update(hits!.Value) : null;
+            // The leaderboard always ranks by osu!'s own pp, whatever the pp mode.
+            var livePp = (compare || (reworkMap != null && boardOpen)) && playing ? map.Update(hits!.Value) : null;
             publishLive(new
             {
                 type = "live",
                 connected = true,
-                status = state.Status.ToString(),
+                // A finished play still counts as playing: a page OBS loaded before an update only knows that.
+                status = (results ? OsuStatus.Playing : state.Status).ToString(),
+                ended = results,
                 time = state.PlayTime,
                 pp = live?.Pp ?? 0,
                 fcPp = live?.FcPp ?? reworkMap?.SsPp ?? map.SsPp,
                 stars = live?.Stars ?? 0,
                 accuracy = (live?.Accuracy ?? 1) * 100,
                 misses = playing ? hits!.Value.Misses : 0,
-                combo = playing ? state.Combo : 0,
+                combo = results ? hits!.Value.MaxCombo : playing ? state.Combo : 0,
                 maxCombo = playing ? hits!.Value.MaxCombo : 0,
                 livePp = compare ? livePp?.Pp ?? 0 : (double?)null,
                 liveFcPp = compare ? livePp?.FcPp ?? map.SsPp : (double?)null,
+                player = playing ? state.Player : null,
+                localPlayer = reader.LocalPlayer,
+                avatar = playing && boardOpen ? Leaderboard.Avatar(state.Player) : null,
+                score = playing ? state.Score : 0,
+                silver = (state.Mods & (8 | 1024)) != 0,
+                rankPp = (livePp ?? live)?.Pp ?? 0,
             });
         }
+    }
+
+    private void publishBoard(Board? board)
+    {
+        lastBoard = JsonSerializer.Serialize(new { type = "leaderboard", beatmapId = board?.BeatmapId ?? 0, scores = board?.Scores ?? [] }, json);
+        broadcast(lastBoard);
     }
 
     private void publishMap(MapPp map, ReworkMap? reworkMap, bool reworkFailed, string modKey, int beatmapId)
@@ -280,6 +316,8 @@ internal sealed class Server(Settings settings)
             settings.Accent,
             settings.ScalePercent,
             settings.BackgroundOpacity,
+            settings.LeaderboardSort,
+            settings.LeaderboardFade,
         }, json);
         broadcast(lastSettings);
     }
