@@ -373,15 +373,6 @@ function readBackup(text) {
   return { layout, showPlayer: b.showPlayer !== false };
 }
 
-// Without osu! there's no map, so after a moment the editor makes one up.
-setTimeout(() => {
-  if (map) return;
-  const pretend = { type: 'map', beatmapId: -1, artist: 'Artist', title: 'Song title', version: 'Difficulty', mods: 'HR', stars: 7.5, ssPp: 700, maxCombo: 1500,
-    firstObjectTime: 0, lastObjectTime: 120000, sectionMs: 400, strains: Array.from({ length: 300 }, (_, i) => 0.5 + 0.3 * Math.sin(i / 9) + 0.2 * Math.sin(i / 2.3)) };
-  map = pretend;
-  card.contentWindow.setMap?.(pretend);
-}, 2000);
-
 (function frame() {
   zoom = Math.min(innerWidth / W, (innerHeight - BAR) / H);
   document.body.style.transform = `translateX(${(innerWidth - W * zoom) / 2}px) scale(${zoom})`;

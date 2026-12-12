@@ -1,0 +1,80 @@
+/* The results screen: covers the whole 1920x1080 layout while osu! shows its own.
+   The play is on the left; the player, with their top plays, is the 660px column on the right. */
+#results { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 3; overflow: hidden; visibility: hidden; opacity: 0; transition: opacity 0.4s ease, visibility 0s 0.4s; background: var(--results-base, #0e0f14); color: var(--text); }
+#results.on { visibility: visible; opacity: 1; transition: opacity 0.5s ease; }
+#results .bg { position: absolute; inset: 0; background: center / cover; }
+#results .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--results-base, #0e0f14) 82%, transparent), color-mix(in srgb, var(--results-base, #0e0f14) 76%, transparent) 45%, color-mix(in srgb, var(--results-base, #0e0f14) 94%, transparent)); }
+#results.on .bg { animation: settle 6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes settle { from { transform: scale(1.06); } }
+
+#results .head { position: absolute; left: 88px; right: 88px; top: 64px; display: flex; justify-content: space-between; align-items: flex-start; gap: 60px; }
+#results .song { min-width: 0; max-width: 1020px; }
+#results h1 { font-size: 60px; line-height: 1.15; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#results .sub2 { margin-top: 6px; font-size: 28px; color: #c3c7d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#results .chips { display: flex; align-items: center; gap: 22px; margin-top: 18px; font-size: 28px; font-weight: 600; }
+#results .mods { height: 34px; margin: 0; justify-content: flex-start; }
+#results .mod, #results .mod:not(:only-child) { height: 34px; width: 48px; font-size: 17px; }
+#results .mods.many .mod + .mod { margin-left: -2px; }
+#results .who { flex: none; display: grid; grid-template-columns: auto 92px; column-gap: 22px; align-items: center; text-align: right; }
+#results .who b { font-size: 36px; line-height: 1.2; }
+#results .who .pic { width: 92px; height: 92px; border-radius: 16px; font-size: 42px; }
+#results .ranks { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 4px; font-size: 24px; font-weight: 600; color: #c3c7d0; }
+#results .ranks img { height: 26px; margin-left: 14px; }
+
+#results .total { position: absolute; left: 84px; top: 292px; transform-origin: 0 75%; display: flex; align-items: baseline; font-weight: 700; line-height: 1; white-space: nowrap; }
+#results .total b { font-size: 176px; letter-spacing: -0.02em; }
+#results u { text-decoration: none; }
+#results .total small { font-size: 60px; margin-left: 10px; color: #c3c7d0; }
+#results .notes { position: absolute; left: 92px; top: 498px; display: flex; flex-direction: column; gap: 4px; font-size: 28px; font-weight: 600; color: #c3c7d0; white-space: nowrap; }
+#results .notes b { color: var(--text); }
+#results .notes .best b { color: #8ee8a6; }
+#results .letter { margin-left: 64px; font-size: 236px; line-height: 0.75; font-weight: 800; letter-spacing: -0.05em; opacity: 0; }
+#results .letter.XH, #results .letter.SH { color: #e3e9f2; }
+#results .letter.X, #results .letter.S { color: #ffd54a; }
+#results .letter.A { color: #7ee28f; }
+#results .letter.B { color: #7fb8ff; }
+#results .letter.C { color: #d79bff; }
+#results .letter.D { color: #ff8089; }
+#results.done .letter { opacity: 1; animation: stamp 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes stamp { from { opacity: 0; transform: scale(1.35); } }
+
+/* Their top plays, with this one where it lands. */
+#results .plays { position: absolute; right: 88px; top: 206px; width: 660px; opacity: 0; transition: opacity 0.4s ease; }
+#results.done .plays { opacity: 1; }
+#results .plays h2 { display: flex; justify-content: space-between; font-size: 24px; font-weight: 600; color: #c3c7d0; margin: 0 16px 8px 14px; }
+#results .plays h2 b { color: #8ee8a6; }
+#results .play { display: grid; grid-template-columns: 58px 72px minmax(0, 1fr) auto auto; column-gap: 14px; align-items: center; height: 56px; margin-top: 4px; padding: 0 16px 0 0; border-radius: 10px; background: rgba(0, 0, 0, 0.35); font-size: 23px; white-space: nowrap; overflow: hidden; }
+#results .play.mine { background: color-mix(in srgb, var(--accent) 30%, rgba(14, 15, 20, 0.94)); }
+#results .play .at { text-align: right; font-weight: 600; color: #c3c7d0; }
+#results .play .cover { width: 72px; height: 56px; background: #2a2d36 center / cover; }
+#results .play .name2 { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+#results .play .name2 i { font-style: normal; font-weight: 400; color: #c3c7d0; }
+#results .play .mods { display: flex; height: 22px; }
+#results .play .mod, #results .play .mod:not(:only-child) { height: 22px; width: 31px; font-size: 11px; }
+#results .play > b { min-width: 84px; text-align: right; }
+#results .play > b::after { content: "pp"; font-size: 0.7em; font-weight: 600; color: #c3c7d0; }
+
+#results .numbers { position: absolute; left: 92px; right: 88px; top: 640px; display: flex; gap: 72px; white-space: nowrap; }
+#results .numbers div { opacity: 0; transition: opacity 0.4s ease; }
+#results.done .numbers div { opacity: 1; }
+#results .numbers b { display: block; font-size: 44px; line-height: 1.15; }
+#results .numbers b i { font-style: normal; font-size: 28px; font-weight: 600; color: #c3c7d0; }
+#results .numbers span { font-size: 24px; font-weight: 600; color: #c3c7d0; }
+#results .numbers .bad b { color: var(--miss); }
+#results .numbers .none b { color: #8ee8a6; }
+#results .numbers .spot { margin-left: auto; text-align: right; }
+#results .numbers .spot b { color: var(--accent); }
+
+#results svg { position: absolute; left: 0; bottom: 0; width: 1920px; height: 300px; overflow: visible; }
+#results .area { fill: color-mix(in srgb, var(--accent) 30%, transparent); }
+#results .rest { fill: rgba(255, 255, 255, 0.1); }
+#results .climb { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+#results .missed line { stroke: var(--miss); stroke-width: 3; opacity: 0.55; }
+#results .missed circle { fill: var(--miss); stroke: #14151a; stroke-width: 3; }
+/* Too many for a dot each. */
+#results .missed.many circle { display: none; }
+#results .missed.many line { stroke-width: 2; opacity: 0.4; }
+#results .missed g { opacity: 0; }
+#results .missed g.on { opacity: 1; }
+#results .now { fill: #fff; }
+#results.done .now { opacity: 0; transition: opacity 0.4s; }

@@ -136,6 +136,11 @@ internal sealed class MainWindow : Form
         page.Controls.Add(fade);
         var player = check("Player card: picture, flag, world and country rank", () => settings.ShowPlayer, v => settings.ShowPlayer = v);
         page.Controls.Add(player);
+        var resultsRow = row();
+        var resultsCheck = check("Results screen after a play, over osu!'s own", () => settings.ShowResults, v => settings.ShowResults = v);
+        resultsRow.Controls.Add(resultsCheck);
+        resultsRow.Controls.Add(button("Preview", () => open($"http://localhost:{server.Port}/leaderboard?results")));
+        page.Controls.Add(resultsRow);
         server.LayoutEdited += (layout, showPlayer) => ui(() =>
         {
             settings.Layout = layout;

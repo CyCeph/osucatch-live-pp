@@ -22,6 +22,7 @@ internal sealed class Server(Settings settings)
     public event Action? Changed;
     /// <summary>The layout editor moved something: the new layout, and whether the player card shows.</summary>
     public event Action<Dictionary<string, Place>?, bool>? LayoutEdited;
+    private volatile string? osuFile; // the selected map
     public bool OsuFound { get; private set; }
     public bool MapLoaded { get; private set; }
     /// <summary>The map last loaded, for the window's status line.</summary>
@@ -119,14 +120,46 @@ internal sealed class Server(Settings settings)
                 context.Response.Close();
                 return;
             }
+            if (path == "background") // the selected map's picture, for the results screen
+            {
+                if (background() is { } picture)
+                {
+                    context.Response.ContentType = Path.GetExtension(picture).Equals(".png", StringComparison.OrdinalIgnoreCase) ? "image/png" : "image/jpeg";
+                    context.Response.Headers["Cache-Control"] = "no-store";
+                    await using var image = File.OpenRead(picture);
+                    await image.CopyToAsync(context.Response.OutputStream);
+                }
+                else context.Response.StatusCode = 404;
+                context.Response.Close();
+                return;
+            }
             using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("CatchLive.wwwroot." + path.Replace('/', '.'));
             if (resource == null) { context.Response.StatusCode = 404; context.Response.Close(); return; }
-            context.Response.ContentType = path.EndsWith(".html") ? "text/html; charset=utf-8" : path.EndsWith(".js") ? "text/javascript; charset=utf-8" : path.EndsWith(".png") ? "image/png" : "application/octet-stream";
+            context.Response.ContentType = path.EndsWith(".html") ? "text/html; charset=utf-8" : path.EndsWith(".css") ? "text/css; charset=utf-8" : path.EndsWith(".js") ? "text/javascript; charset=utf-8" : path.EndsWith(".png") ? "image/png" : "application/octet-stream";
             context.Response.Headers["Cache-Control"] = "no-store";
             await resource.CopyToAsync(context.Response.OutputStream);
             context.Response.Close();
         }
         catch (Exception e) when (e is HttpListenerException or WebSocketException or ObjectDisposedException) { }
+    }
+
+    /// <summary>The map's own background picture. Only a picture inside the map's folder: the name comes from a file anyone can make.</summary>
+    private string? background()
+    {
+        try
+        {
+            if (osuFile is not { } file) return null;
+            foreach (string line in File.ReadLines(file).SkipWhile(l => l.Trim() != "[Events]").Skip(1).TakeWhile(l => !l.StartsWith('[')))
+            {
+                var m = Regex.Match(line, "^\\s*0\\s*,[^,]*,\\s*\"?([^\",]+)");
+                if (!m.Success) continue;
+                string folder = Path.GetDirectoryName(Path.GetFullPath(file))! + Path.DirectorySeparatorChar, picture = Path.GetFullPath(Path.Combine(folder, m.Groups[1].Value.Trim()));
+                bool fine = picture.StartsWith(folder, StringComparison.OrdinalIgnoreCase) && (Path.GetExtension(picture).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png");
+                return fine && File.Exists(picture) ? picture : null;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
+        return null;
     }
 
     private void readLayout(ReadOnlySpan<byte> message)
@@ -242,7 +275,7 @@ internal sealed class Server(Settings settings)
             {
                 mapKey = key;
                 reload = false;
-                string file = state.OsuFile;
+                string file = osuFile = state.OsuFile;
                 var calculator = rework;
                 loading = Task.Run(() =>
                 {
@@ -295,6 +328,7 @@ internal sealed class Server(Settings settings)
                 fcPp = live?.FcPp ?? reworkMap?.SsPp ?? map.SsPp,
                 stars = live?.Stars ?? 0,
                 accuracy = (live?.Accuracy ?? 1) * 100,
+                tinyMisses = playing ? hits!.Value.TinyMisses : 0,
                 misses = playing ? hits!.Value.Misses : 0,
                 combo = results ? hits!.Value.MaxCombo : playing ? state.Combo : 0,
                 maxCombo = playing ? hits!.Value.MaxCombo : 0,
@@ -303,8 +337,10 @@ internal sealed class Server(Settings settings)
                 player = playing ? state.Player : null,
                 localPlayer = reader.LocalPlayer,
                 avatar = playing && boardOpen ? Leaderboard.Avatar(state.Player) : null,
-                playerInfo = boardOpen && settings.ShowPlayer ? Leaderboard.Player(playing ? state.Player : reader.LocalPlayer) : null,
+                playerInfo = boardOpen && (settings.ShowPlayer || settings.ShowResults) ? Leaderboard.Player(playing ? state.Player : reader.LocalPlayer) : null,
                 score = playing ? state.Score : 0,
+                topPlays = results && boardOpen && settings.ShowResults && Leaderboard.Player(state.Player) is { } info
+                    ? TopPlays.For(info.Plays, state.BeatmapId, (livePp ?? live)?.Pp ?? 0, state.NoPp) : null,
                 silver = (state.Mods & (8 | 1024)) != 0,
                 // Only ranked maps give pp; the overlays say so when this one doesn't.
                 noPp = state.NoPp,
@@ -362,6 +398,7 @@ internal sealed class Server(Settings settings)
             settings.LeaderboardSort,
             settings.LeaderboardFade,
             settings.ShowPlayer,
+            settings.ShowResults,
             settings.Layout,
             settings.Font,
             version = Reworks.AppVersion,

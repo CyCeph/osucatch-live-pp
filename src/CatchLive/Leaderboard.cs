@@ -6,7 +6,42 @@ using CatchLive.Stable;
 namespace CatchLive;
 
 /// <summary>The player card's contents. Country is a two-letter code; ranks are osu!catch ranks, null for inactive players.</summary>
-public record PlayerInfo(string Username, string AvatarUrl, string? Country, int? Rank, int? CountryRank);
+public record PlayerInfo(string Username, string AvatarUrl, string? Country, int? Rank, int? CountryRank)
+{
+    /// <summary>Their best plays by pp, best first (osu! gives 200). Left out of what the pages get: only the results screen needs some of them.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public ProfilePlay[] Plays { get; init; } = [];
+}
+
+public record ProfilePlay(int BeatmapId, int SetId, string Title, string Version, string Mods, double Pp);
+
+/// <summary>A row of the results screen's top plays. <paramref name="Current"/> is the play that just ended.</summary>
+public record TopPlay(int Position, ProfilePlay? Play, double Pp, bool Current);
+
+/// <summary>Some of a player's top plays, and what the play that just ended adds to their total pp.</summary>
+public record TopPlays(TopPlay[] Rows, double Gain)
+{
+    private const int rows = 5;
+
+    /// <summary>Null when there's nothing to show. A play on a map that gives no pp isn't placed.</summary>
+    public static TopPlays? For(ProfilePlay[] plays, int beatmapId, double pp, bool noPp)
+    {
+        if (plays.Length == 0) return null;
+        var old = plays.FirstOrDefault(p => p.BeatmapId == beatmapId);
+        // osu! counts one play per map. An equal one is this play itself: a replay, or a profile read after it was sent in.
+        bool same = !noPp && old != null && Math.Abs(old.Pp - pp) < 0.5, counts = !noPp && !same && pp >= 0.5 && (old == null || pp > old.Pp);
+        var list = plays.Where(p => !counts || p != old).Select(p => (Play: (ProfilePlay?)p, p.Pp, Current: same && p == old)).ToList();
+        if (counts)
+        {
+            int at = list.FindIndex(p => p.Pp < pp);
+            if (at >= 0 || plays.Length < 200) list.Insert(at < 0 ? list.Count : at, (null, pp, true));
+        }
+        var all = list.Select((p, i) => new TopPlay(i + 1, p.Play, p.Pp, p.Current)).ToArray();
+        var top = all.Take(rows).ToArray();
+        if (all.FirstOrDefault(p => p.Current) is { } mine && mine.Position > rows) top[^1] = mine;
+        double total(IEnumerable<double> pps) => pps.Select((v, i) => v * Math.Pow(0.95, i)).Sum();
+        return new TopPlays(top, counts ? total(all.Select(p => p.Pp)) - total(plays.Select(p => p.Pp)) : 0);
+    }
+}
 
 public record BoardScore(long Id, string Username, string AvatarUrl, string Grade, long Score, int Combo, int Misses, double Accuracy, string[] Mods, double? Pp, bool Estimated);
 
@@ -228,7 +263,11 @@ internal sealed class LeaderboardFeed
         using var json = JsonDocument.Parse(await http.GetStringAsync($"{site}/api/player?username={Uri.EscapeDataString(username)}"));
         var p = json.RootElement;
         int? number(string name) => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : null;
+        // The site hasn't always sent titles; without them there's no list.
+        var plays = p.TryGetProperty("plays", out var list) && list.EnumerateArray().All(s => s.TryGetProperty("title", out _))
+            ? list.EnumerateArray().Select(s => new ProfilePlay(s.GetProperty("beatmapId").GetInt32(), s.GetProperty("beatmapsetId").GetInt32(), s.GetProperty("title").GetString()!,
+                s.GetProperty("version").GetString()!, s.GetProperty("modKey").GetString()!, s.GetProperty("pp").GetDouble())).ToArray() : [];
         return new PlayerInfo(p.GetProperty("username").GetString()!, string.Create(CultureInfo.InvariantCulture, $"https://a.ppy.sh/{p.GetProperty("id").GetInt32()}"),
-            p.TryGetProperty("country", out var c) ? c.GetString() : null, number("rank"), number("countryRank"));
+            p.TryGetProperty("country", out var c) ? c.GetString() : null, number("rank"), number("countryRank")) { Plays = plays };
     }
 }

@@ -30,6 +30,8 @@ public sealed class Settings
     public bool LeaderboardFade { get; set; } = true;
     /// <summary>The player's picture, flag and ranks above the leaderboard.</summary>
     public bool ShowPlayer { get; set; } = true;
+    /// <summary>A full-screen results screen over osu!'s own, after a play.</summary>
+    public bool ShowResults { get; set; }
     /// <summary>Where the layout editor put the leaderboard layout's parts ("player", "board", "card"). Null is the standard layout.</summary>
     public Dictionary<string, Place>? Layout { get; set; }
     /// <summary>An installed font for both overlays, or empty for the theme's own.</summary>
