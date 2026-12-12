@@ -79,12 +79,13 @@ jobs:
       # Every rework in Reworks.All (src/CatchLive/Reworks.cs).
       matrix: ${{ fromJson(needs.keys.outputs.matrix) }}
     env:
-      ZIP: rework-${{ matrix.id }}-${{ matrix.key }}.zip
+      # Not called ZIP: the zip tool reads its options from that.
+      FILE: rework-${{ matrix.id }}-${{ matrix.key }}.zip
     steps:
       - name: Look for this exact calculator
         id: existing
         run: |
-          found=$(gh release view rework-calculators --repo "$GITHUB_REPOSITORY" --json assets -q ".assets[] | select(.name == \"$ZIP\") | .name")
+          found=$(gh release view rework-calculators --repo "$GITHUB_REPOSITORY" --json assets -q ".assets[] | select(.name == \"$FILE\") | .name")
           echo "found=$found" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.existing.outputs.found == ''
@@ -105,12 +106,13 @@ jobs:
           dotnet build src/Rework -c Release -p:OsuRepo="$GITHUB_WORKSPACE/fork" -o out
           mkdir pack
           cp out/osucatch-live-pp-rework.dll out/osu.Game.dll out/osu.Game.Rulesets.Catch.dll out/osu.Framework.dll pack/
-          (cd pack && zip -9 "../$ZIP" *)
+          (cd pack && zip -9 "../$FILE" *)
       - name: Upload to the rework-calculators release
         if: steps.existing.outputs.found == '' && env.TAG != ''
-        run: gh release upload rework-calculators "$ZIP" --clobber
+        run: gh release upload rework-calculators "$FILE" --clobber
       - uses: actions/upload-artifact@v4
         if: steps.existing.outputs.found == '' && env.TAG == ''
         with:
           name: rework-${{ matrix.id }}
-          path: ${{ env.ZIP }}
+          path: ${{ env.FILE }}
+          if-no-files-found: error
