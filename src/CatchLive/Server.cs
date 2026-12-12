@@ -8,19 +8,24 @@ using CatchLive.Stable;
 
 namespace CatchLive;
 
+/// <summary>A map as the window's status line shows it: "Artist - Title [Difficulty]", "+HDHR", stars.</summary>
+internal sealed record MapLine(string Name, string Mods, double Stars);
+
 /// <summary>
 /// Serves the overlay page on http://localhost:{port}/ and pushes game state to it over a WebSocket at /ws:
 /// a "map" message when the map or mods change (with the difficulty graph), and "live" messages while playing.
 /// </summary>
 internal sealed class Server(Settings settings)
 {
-    /// <summary>A line for the window's status area: connection state and the current map.</summary>
-    public event Action<string>? StatusChanged;
-    public event Action<string>? MapChanged;
-    /// <summary>Raised when one of the window's setup steps changes: osu! found, a map loaded, the overlay open in OBS.</summary>
-    public event Action? SetupChanged;
+    /// <summary>Raised when anything the window shows about the connection changes: the properties below.</summary>
+    public event Action? Changed;
     public bool OsuFound { get; private set; }
     public bool MapLoaded { get; private set; }
+    /// <summary>The map last loaded, for the window's status line.</summary>
+    public MapLine? Map { get; private set; }
+    /// <summary>What's wrong with the server itself (the port is taken), and with the current map. Null when fine.</summary>
+    public string? Problem { get; private set; }
+    public string? MapProblem { get; private set; }
     /// <summary>Overlays open in OBS (or Streamlabs), told apart from a normal browser by their user agent.</summary>
     public int ObsOverlays => obsClients.Count;
     public int BrowserOverlays => clients.Count - obsClients.Count;
@@ -45,19 +50,20 @@ internal sealed class Server(Settings settings)
 
     public async Task Run()
     {
-        var listener = new HttpListener();
+        HttpListener listener;
         int port = settings.Port;
-        listener.Prefixes.Clear();
-        listener.Prefixes.Add($"http://localhost:{port}/");
-        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
         // Right after an update the old instance may hold the port for a moment, so try a few times.
         for (int attempt = 1; ; attempt++)
         {
+            // A new one each time: a listener that failed to start can't be started again.
+            listener = new HttpListener();
+            listener.Prefixes.Add($"http://localhost:{port}/");
+            listener.Prefixes.Add($"http://127.0.0.1:{port}/");
             try { listener.Start(); break; }
             catch (HttpListenerException e)
             {
                 if (attempt < 10) { await Task.Delay(500); continue; }
-                StatusChanged?.Invoke($"Can't use port {port} ({e.Message}). Pick another port and restart.");
+                setProblem($"Can't use port {port}: another program has it. Pick another one under Settings, then restart this app. ({e.Message})");
                 return;
             }
         }
@@ -84,7 +90,7 @@ internal sealed class Server(Settings settings)
                 if (agent.Contains("OBS", StringComparison.OrdinalIgnoreCase) || agent.Contains("Streamlabs", StringComparison.OrdinalIgnoreCase))
                     obsClients[socket] = true;
                 if (context.Request.Url.Query == "?leaderboard") boardClients[socket] = true;
-                SetupChanged?.Invoke();
+                Changed?.Invoke();
                 if (lastSettings != null) await send(socket, gate, lastSettings);
                 if (lastMap != null) await send(socket, gate, lastMap);
                 if (lastBoard != null) await send(socket, gate, lastBoard);
@@ -115,7 +121,7 @@ internal sealed class Server(Settings settings)
         clients.TryRemove(socket, out _);
         obsClients.TryRemove(socket, out _);
         boardClients.TryRemove(socket, out _);
-        SetupChanged?.Invoke();
+        Changed?.Invoke();
     }
 
     private void setSetup(bool osuFound, bool mapLoaded)
@@ -123,7 +129,14 @@ internal sealed class Server(Settings settings)
         if (osuFound == OsuFound && mapLoaded == MapLoaded) return;
         OsuFound = osuFound;
         MapLoaded = mapLoaded;
-        SetupChanged?.Invoke();
+        Changed?.Invoke();
+    }
+
+    private void setProblem(string? problem)
+    {
+        if (problem == Problem) return;
+        Problem = problem;
+        Changed?.Invoke();
     }
 
     private void broadcast(string message)
@@ -158,8 +171,8 @@ internal sealed class Server(Settings settings)
         while (true)
         {
             await Task.Delay(100);
-            try { step(); }
-            catch (Exception e) { StatusChanged?.Invoke($"Error: {e.Message}"); }
+            try { step(); setProblem(null); }
+            catch (Exception e) { setProblem($"Error: {e.Message}"); }
         }
 
         void step()
@@ -170,12 +183,11 @@ internal sealed class Server(Settings settings)
 
             if (state == null)
             {
-                if (wasConnected != false) { StatusChanged?.Invoke("Waiting for osu!..."); publishLive(new { type = "live", connected = false }); }
+                if (wasConnected != false) publishLive(new { type = "live", connected = false });
                 wasConnected = false;
                 setSetup(false, false);
                 return;
             }
-            if (wasConnected != true) StatusChanged?.Invoke("Connected to osu!");
             wasConnected = true;
             setSetup(true, map != null);
             // The results screen's own counts are the real result: a replay can play back a droplet or two
@@ -219,18 +231,17 @@ internal sealed class Server(Settings settings)
                 {
                     (map, reworkMap, string? reworkError) = loading.Result;
                     publishMap(map, reworkMap, reworkError != null, modKey, state.BeatmapId);
-                    double stars = reworkMap?.Stars ?? map.Full.StarRating, ss = reworkMap?.SsPp ?? map.SsPp;
-                    MapChanged?.Invoke($"{map.Artist} - {map.Title} [{map.Version}] {(modKey == "NM" ? "" : "+" + modKey)}  {stars:F2}★  SS {ss:F0}pp"
-                        + (reworkMap != null ? $"  ({reworkMap.Calculator.Rework.Kind} pp)" : "")
-                        + (reworkError != null ? $"\nThe rework can't calculate this map ({reworkError}); showing live pp." : ""));
+                    Map = new MapLine($"{map.Artist} - {map.Title} [{map.Version}]", modKey == "NM" ? "" : "+" + modKey, reworkMap?.Stars ?? map.Full.StarRating);
+                    MapProblem = reworkError != null ? $"The rework can't calculate this map ({reworkError}); showing live pp." : null;
                 }
                 else
                 {
-                    MapChanged?.Invoke($"Can't calculate this map: {loading.Exception?.InnerException?.Message}");
+                    MapProblem = $"Can't calculate this map: {loading.Exception?.InnerException?.Message}";
                     map = null;
                     reworkMap = null;
                 }
                 loading = null;
+                Changed?.Invoke();
             }
             setSetup(true, map != null);
             if (map == null) return;

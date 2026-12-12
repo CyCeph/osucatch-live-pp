@@ -17,10 +17,10 @@ Free and open source, for Windows and osu!stable. It only reads osu!'s memory, l
 New to OBS overlays? The [step-by-step setup guide](docs/setup.md) walks through every click.
 
 1. **Download** `osucatch-live-pp.zip` from the [latest release](https://github.com/CyCeph/osucatch-live-pp/releases/latest) and unzip it anywhere. Nothing else to install.
-2. **Run** `osucatch-live-pp.exe`. osu! can be open or closed; the window says "Connected to osu!" once it finds the game. Keep it running while you stream.
-3. **Add it to OBS**: Sources, +, Browser. Paste the URL from the app window (`http://localhost:24051/`) and set Width 470, Height 200. Streamlabs and other streaming apps work the same way, with their own browser source.
+2. **Run** `osucatch-live-pp.exe`. osu! can be open or closed; the window says "Connected" once it finds the game. Keep it running while you stream.
+3. **Add it to OBS**: Sources, +, Browser. Paste the URL from the app's **PP card** tab (`http://localhost:24051/`) and set Width 470, Height 200. Streamlabs and other streaming apps work the same way, with their own browser source.
 
-<img src="docs/window.png" alt="The app window, connected to osu!, with the overlay URL, show options, PP mode and look settings" width="340">
+<img src="docs/window.png" alt="The app window, connected to osu!, on its PP card tab: the OBS URL, what to show, size and PP mode. Leaderboard and Settings are the other tabs." width="452">
 
 That's it. Play a catch map and the overlay fills in. To set it up without playing, click **Preview** in the app: it plays a pretend run over the map you have selected.
 
@@ -33,9 +33,9 @@ A second overlay for full-screen videos and streams: the map's top 100 on the le
 
 <img src="docs/leaderboard.png" alt="The leaderboard: eight players with avatar, grade, mods, score, combo, misses, accuracy and pp, and the current play highlighted among them" width="352">
 
-Copy its URL from the app window (`http://localhost:24051/leaderboard`) into a Browser Source with Width 1920 and Height 1080.
+Copy its URL from the app's **Leaderboard** tab (`http://localhost:24051/leaderboard`) into a Browser Source with Width 1920 and Height 1080.
 
-- **Sort by** pp or score, in the app window.
+- **Sort by** pp or score.
 - **Replays work too**: the climbing row gets the replay player's name and avatar.
 - **Already on the leaderboard?** Your old score stays as a dimmed "your best" row.
 - **It fades out between plays**, so it never covers the results screen. Untick **Fade out between plays** to keep it up.
@@ -55,9 +55,9 @@ Checked against 45 real scores (FCs and plays with up to 11 misses, NM and HR; e
 
 Everything is set in the app window, and the overlay changes as you click:
 
-- **Show or hide** the map title, the graph, current pp, if-FC pp and the stats row
-- **Theme**: Default, or track.cyceph.xyz (dark card, gold accent)
-- **Accent colour, size and background opacity**
+- **Show or hide** the map title, the graph, current pp, if-FC pp and the stats row, and set the card's **size** (PP card tab)
+- **Theme**: Default, or track.cyceph.xyz (dark card, gold accent), for both overlays (Settings tab)
+- **Accent colour and background opacity** (Settings tab)
 
 <table>
   <tr>
@@ -74,7 +74,7 @@ The overlay is see-through in OBS. Opened in a normal browser it gets a dark bac
 
 ## PP reworks and old pp
 
-**PP mode** in the app switches the overlay from live pp to:
+**PP mode** on the PP card tab switches the overlay from live pp to:
 
 - **Proposed reworks**: three by trig0n (his catch rework, edge dash and visual changes) and harmonic weighting, the same ones the Fruitino Discord bot uses
 - **Historical**: osu!catch pp as it was before May 2020
@@ -95,7 +95,7 @@ When a new version is out, the app window shows **Update available**. One click 
 
 **The window says "Waiting for osu!...".** Make sure osu!stable is running. If you run osu! as administrator, run this app as administrator too.
 
-**The overlay is blank in OBS.** Check the app is running and the Browser Source URL matches the one in the app window. If you changed the port, restart the app.
+**The overlay is blank in OBS.** Check the app is running and the Browser Source URL matches the one on the app's tab. If you changed the port, restart the app.
 
 **Does it work on osu!lazer?** Not yet; osu!stable only for now.
 

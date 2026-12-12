@@ -26,9 +26,12 @@ internal sealed class LeaderboardFeed
 
     /// <summary>The map's scores changed: a new copy, or null when there is nothing to show for this map.</summary>
     public event Action<Board?>? Changed;
-    /// <summary>A line for the window: when the scores were read, or why they couldn't be.</summary>
-    public event Action<string>? StatusChanged;
+    /// <summary>Raised when <see cref="Status"/> changes.</summary>
+    public event Action? StatusChanged;
     public Board? Current { get; private set; }
+    /// <summary>A line for the window: how old the scores are, or why there are none.</summary>
+    public string Status => message ?? (Current == null ? "No scores read for this map yet." : Current.Scores.Length == 0 ? $"Nobody has a score here yet. {age(Current)}" : age(Current));
+    private volatile string? message;
 
     private readonly Dictionary<int, Board> boards = new();
     private int beatmapId;
@@ -51,7 +54,7 @@ internal sealed class LeaderboardFeed
             retryAt = default;
             wasPlaying = false;
             show(boards.GetValueOrDefault(beatmapId));
-            StatusChanged?.Invoke(Current != null ? readAt(Current) : "No scores read for this map yet.");
+            say(null);
         }
 
         bool playing = state.Status == OsuStatus.Playing;
@@ -67,7 +70,7 @@ internal sealed class LeaderboardFeed
         }
         if (beatmapId <= 0)
         {
-            if (refresh) StatusChanged?.Invoke("This map isn't on osu!'s website, so it has no leaderboard.");
+            if (refresh) say("This map isn't on osu!'s website, so it has no leaderboard.");
             refresh = false;
             return;
         }
@@ -81,7 +84,7 @@ internal sealed class LeaderboardFeed
 
         bool skipCopy = refresh;
         refresh = false;
-        if (skipCopy) StatusChanged?.Invoke("Reading scores...");
+        if (skipCopy) say("Reading scores...");
         int id = beatmapId;
         string? file = state.OsuFile;
         fetch = (id, Task.Run(() => read(id, skipCopy, file)));
@@ -96,7 +99,7 @@ internal sealed class LeaderboardFeed
             if (id != beatmapId) return;
             retryAt = DateTime.UtcNow;
             show(task.Result);
-            StatusChanged?.Invoke(readAt(task.Result));
+            say(null);
             return;
         }
         if (id != beatmapId) return;
@@ -104,7 +107,7 @@ internal sealed class LeaderboardFeed
         int wait = error is BusyException busy ? busy.RetryAfter : 30;
         // A map osu! doesn't have won't appear by asking again.
         retryAt = error is MissingException ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(wait);
-        StatusChanged?.Invoke(error switch
+        say(error switch
         {
             BusyException => $"The website is busy. Try again in {wait} seconds.",
             MissingException => "osu! has no leaderboard for this map.",
@@ -118,9 +121,18 @@ internal sealed class LeaderboardFeed
         Changed?.Invoke(board);
     }
 
-    private static string readAt(Board board) => board.Scores.Length == 0
-        ? "Nobody has a score on this map yet."
-        : $"{board.Scores.Length} scores, read from osu! at {board.FetchedAt.ToLocalTime():HH:mm:ss}";
+    private void say(string? text)
+    {
+        message = text;
+        StatusChanged?.Invoke();
+    }
+
+    private static string age(Board board) => (int)(DateTime.UtcNow - board.FetchedAt).TotalMinutes switch
+    {
+        < 1 => "Updated just now",
+        var m and < 60 => $"Updated {m} min ago",
+        var m => $"Updated {m / 60} h ago",
+    };
 
     private sealed class BusyException(int retryAfter) : Exception { public int RetryAfter => retryAfter; }
     private sealed class MissingException : Exception;
