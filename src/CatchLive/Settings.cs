@@ -16,6 +16,8 @@ public sealed class Settings
     public string LeaderboardSort { get; set; } = "pp";
     /// <summary>Fade the leaderboard layout out between plays, instead of keeping it up in song select and the menu.</summary>
     public bool LeaderboardFade { get; set; } = true;
+    /// <summary>The player's picture, flag and ranks above the leaderboard.</summary>
+    public bool ShowPlayer { get; set; } = true;
     public bool ShowTitle { get; set; } = true;
     public bool ShowGraph { get; set; } = true;
     public bool ShowPp { get; set; } = true;

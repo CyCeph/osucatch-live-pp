@@ -25,7 +25,20 @@
   iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   /* osu!'s playfield starts 384px in on a 1920x1080 screen, and fruits at its edge stick out past that. */
   #board { position: absolute; left: 12px; top: 180px; width: 328px; opacity: 0; transition: opacity 0.4s ease; }
-  #board.on { opacity: 1; }
+  #board.on, #player.on { opacity: 1; }
+  /* Who's playing. Between osu!'s default health bar, which ends 48px down, and its replay text, which starts at 132. */
+  #player {
+    position: absolute; left: 12px; top: 54px; width: 328px; height: 72px; padding: 0 14px 0 8px;
+    display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 13px; align-items: center;
+    border-radius: 10px; background: var(--panel); opacity: 0; transition: opacity 0.4s ease;
+  }
+  #player .pic { width: 56px; height: 56px; }
+  #player .name { font-size: 20px; line-height: 1.2; white-space: nowrap; }
+  #ranks { display: flex; align-items: center; gap: 16px; margin-top: 2px; font-size: 16px; line-height: 1.3; font-weight: 600; white-space: nowrap; }
+  #ranks > div { display: flex; align-items: center; gap: 6px; }
+  #ranks svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  #flag { height: 20px; }
+  .off { display: none !important; }
   #caption, #outside { font-size: 15px; font-weight: 600; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
   #caption { margin: 0 0 8px 6px; }
   #outside { width: 100%; }
@@ -80,6 +93,16 @@
 </style>
 </head>
 <body>
+<div id="player">
+  <div class="pic"></div>
+  <div>
+    <div class="name"></div>
+    <div id="ranks">
+      <div id="world"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><ellipse cx="10" cy="10" rx="3.6" ry="8"/><path d="M2 10h16"/></svg><span></span></div>
+      <div id="country"><img id="flag" alt=""><span></span></div>
+    </div>
+  </div>
+</div>
 <div id="board">
   <div id="caption"></div>
   <div id="rows"><div id="outside">Outside the top 100</div></div>
@@ -98,7 +121,7 @@ $('outside').style.top = `${ROW * (VISIBLE - 1) + 1}px`;
 let map = null, board = { beatmapId: 0, scores: [] }, live = null;
 const rows = new Map(); // score id -> row
 let me = null, shownPp = 0;
-let sortBy = 'pp', fade = true;
+let showCard = true, sortSetting = 'pp', sortBy = 'pp', fade = true;
 const value = s => sortBy === 'score' ? s.score : s.pp ?? -1;
 
 const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
@@ -192,7 +215,7 @@ function layout(jump) {
   if (!visible && !live?.ended) return;
 
   const full = board.scores.length >= 100;
-  setText($('caption'), !full ? `All ${board.scores.length} scores, sorted by ${sortBy}` : sortBy === 'score' ? 'Top 100 by score' : 'Top 100 by score, sorted by pp');
+  setText($('caption'), (!full ? `All ${board.scores.length} scores, sorted by ${sortBy}` : sortBy === 'score' ? 'Top 100 by score' : 'Top 100 by score, sorted by pp') + (live.noPp ? ' (pp if ranked)' : ''));
 
   if (playing && !me) { me = makeRow('me'); jump = true; }
   if (!playing && me) { me.el.remove(); me = null; jump = true; }
@@ -235,10 +258,34 @@ function layout(jump) {
   $('outside').classList.toggle('on', outside);
 }
 
+// Any play shows its player, also on maps without a leaderboard.
+let shownPlayer = '';
+function showPlayer() {
+  const p = live?.playerInfo, box = $('player');
+  box.classList.toggle('on', !!p && live.connected && (live.status === 'Playing' && !live.ended || !fade));
+  const key = JSON.stringify(p);
+  if (!p || key === shownPlayer) return; // the old one stays while it fades out
+  shownPlayer = key;
+  const q = s => box.querySelector(s);
+  q('.pic').style.backgroundImage = p.avatarUrl ? `url("${p.avatarUrl}")` : '';
+  setText(q('.name'), p.username);
+  const rank = n => `#${n.toLocaleString('en-US')}`;
+  $('world').classList.toggle('off', p.rank == null);
+  if (p.rank != null) setText(q('#world span'), rank(p.rank));
+  // osu!'s own flag pictures, named after the flag emoji's two characters.
+  $('country').classList.toggle('off', !p.country);
+  $('flag').classList.remove('off');
+  if (p.country) $('flag').src = `https://osu.ppy.sh/assets/images/flags/${[...p.country].map(c => (c.charCodeAt(0) + 127397).toString(16)).join('-')}.svg`;
+  setText(q('#country span'), p.countryRank != null ? rank(p.countryRank) : '');
+}
+$('flag').onerror = () => $('flag').classList.add('off');
+
 function setLive(l) {
   // A retry: start from nothing at once instead of counting down.
   const retry = !!live && l.status === 'Playing' && (l.time ?? 0) < (live.time ?? 0) - 1000;
   live = l;
+  showPlayer();
+  updateSort();
   if (retry || l.rankPp === 0 && l.status === 'Playing') shownPp = 0;
   layout(retry);
 }
@@ -253,11 +300,21 @@ function tick() {
 }
 requestAnimationFrame(tick);
 
+// A map that isn't ranked gives nobody pp, so there the only fair order is by score.
+function updateSort() {
+  const next = live?.noPp ? 'score' : sortSetting;
+  if (next === sortBy) return;
+  sortBy = next;
+  setBoard(board);
+}
+
 function setSettings(st) {
   const root = document.documentElement.style;
   root.setProperty('--accent', st.accent);
-  if (st.leaderboardSort !== sortBy) { sortBy = st.leaderboardSort; setBoard(board); }
-  if (st.leaderboardFade !== fade) { fade = st.leaderboardFade; layout(false); }
+  sortSetting = st.leaderboardSort;
+  showCard = st.showPlayer;
+  updateSort();
+  if (st.leaderboardFade !== fade) { fade = st.leaderboardFade; layout(false); showPlayer(); }
   document.body.classList.toggle('track', st.theme === 'track');
   root.setProperty('--panel', `rgba(${st.theme === 'track' ? '26, 26, 29' : '14, 15, 20'}, ${st.backgroundOpacity / 100})`);
 }
@@ -284,7 +341,7 @@ if (demo) setInterval(() => {
   if (!map) return;
   if (board.beatmapId !== map.beatmapId || !board.scores.length) setBoard(demoBoard());
   const f = (Date.now() / 20000) % 1, misses = f > 0.62 ? 2 : f > 0.35 ? 1 : 0;
-  setLive({ connected: true, status: 'Playing', time: f * 1e5, player: 'You', localPlayer: 'You', avatar: null, silver: false,
+  setLive({ connected: true, status: 'Playing', time: f * 1e5, player: 'You', localPlayer: 'You', avatar: null, playerInfo: showCard ? { username: 'You', avatarUrl: '', country: 'NO', rank: 1234, countryRank: 12 } : null, silver: false,
     rankPp: map.ssPp * Math.pow(f, 1.6) * (misses ? 0.93 : 1), score: Math.round(3.8e8 * f * f), accuracy: 99.6 - misses * 0.4, misses, maxCombo: Math.round(map.maxCombo * f) });
 }, 100);
 connect();

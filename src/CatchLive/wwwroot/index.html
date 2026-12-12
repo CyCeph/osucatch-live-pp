@@ -55,13 +55,19 @@
   }
   .card.hidden { opacity: 0; }
   .map { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .title span { display: inline-block; white-space: pre; }
+  /* A title that doesn't fit scrolls (scrollTitle); the fade shows there's more. */
+  .title.long { mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
   .diff { color: var(--muted); font-weight: 400; }
   .mods { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); flex: none; }
   .graph { display: block; width: 100%; height: 64px; margin: 10px 0 12px; }
   .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
   .pp { font-size: 44px; line-height: 0.9; font-weight: 700; letter-spacing: -0.02em; }
   .pp small { font-size: 18px; font-weight: 600; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
+  /* Above the "pp" on the small card, where there's no room beside it. */
+  .pp { position: relative; white-space: nowrap; }
+  .pp #ifRanked { position: absolute; left: 100%; top: 3px; margin-left: -20px; font-size: 12px; line-height: 1; font-weight: 400; }
   .side { text-align: right; min-width: 0; }
   .topline { display: flex; justify-content: flex-end; align-items: baseline; gap: 12px; min-height: 18px; }
   .fc { font-size: 15px; font-weight: 600; white-space: nowrap; }
@@ -95,6 +101,9 @@
   body.corner .row { flex-direction: column; align-items: stretch; }
   body.corner .pp { font-size: 64px; }
   body.corner .pp small { font-size: 26px; }
+  /* Six digits (unranked joke maps) still fit. */
+  .pp.huge #pp { font-size: 0.75em; }
+  body.corner .pp #ifRanked { position: static; font-size: 18px; margin-left: 8px; }
   body.corner .topline { justify-content: space-between; flex-direction: row-reverse; }
   body.corner .stats { justify-content: space-between; font-size: 17px; }
   body.corner .cmp, body.corner .rework { font-size: 15px; }
@@ -117,7 +126,7 @@
   </svg>
   <div class="row">
     <div id="ppCol">
-      <div class="pp" id="ppBox"><span id="pp">0</span><small>pp</small></div>
+      <div class="pp" id="ppBox"><span id="pp">0</span><small>pp</small><small class="off" id="ifRanked">if ranked</small></div>
       <div class="cmp off" id="cmpPp">live <span id="livePp">0</span>pp <span id="diffPp"></span></div>
     </div>
     <div class="side">
@@ -164,29 +173,59 @@ function graphEnd() { return graphStart() + map.sectionMs * Math.max(1, map.stra
 
 function setMap(m) {
   map = m;
-  $('title').innerHTML = '';
-  $('title').append(`${m.artist} - ${m.title} `);
+  const name = document.createElement('span');
+  name.append(`${m.artist} - ${m.title} `);
   const diff = document.createElement('span');
   diff.className = 'diff';
   diff.textContent = `[${m.version}]`;
-  $('title').append(diff);
+  name.append(diff);
+  $('title').replaceChildren(name);
   $('mods').textContent = m.mods === 'NM' ? '' : m.mods;
-  // Rework numbers are always labelled, whatever the show settings, so they can't pass for real pp.
-  const tag = $('rework');
-  tag.classList.toggle('off', !m.rework && !m.reworkFailed);
-  tag.classList.toggle('failed', !!m.reworkFailed);
-  tag.replaceChildren();
-  if (m.rework) {
-    tag.append(`${m.reworkKind ?? 'proposed'}: `);
-    const name = document.createElement('b');
-    name.textContent = m.rework;
-    tag.append(name);
-  } else if (m.reworkFailed) tag.textContent = 'rework failed, live pp';
+  scrollTitle();
+  showLabel();
   const d = graphPath(m.strains);
   $('future').setAttribute('d', d);
   $('past').setAttribute('d', d);
   $('pastLine').setAttribute('d', d.replace(/^M0 64 L/, 'M').replace(/ L400 64 Z$/, ''));
   if (!corner) $('card').classList.remove('hidden');
+}
+
+// A title too long for the card waits, glides to its end, waits again and glides back. Others stay still.
+function scrollTitle() {
+  const name = $('title').firstChild;
+  if (!name) return;
+  name.getAnimations().forEach(a => a.cancel());
+  const extra = name.offsetWidth - $('title').clientWidth;
+  $('title').classList.toggle('long', extra > 0);
+  if (extra <= 0) return;
+  const distance = extra + 16, wait = 2500, glide = distance / 30 * 1000, total = 2 * (wait + glide); // 30px a second, past the fade
+  const end = `translateX(${-distance}px)`, start = 'translateX(0)';
+  name.animate([
+    { transform: start, offset: 0 }, { transform: start, offset: wait / total },
+    { transform: end, offset: (wait + glide) / total }, { transform: end, offset: (2 * wait + glide) / total },
+    { transform: start, offset: 1 },
+  ], { duration: total, iterations: Infinity });
+}
+document.fonts.addEventListener('loadingdone', scrollTitle);
+
+// Pp osu! doesn't give is always labelled, whatever the show settings, so it can't pass for real pp:
+// a rework's numbers, and any pp on a map that isn't ranked.
+function showLabel() {
+  if (!map) return;
+  const tag = $('rework');
+  // Beside the big number; with that hidden, in front of the rest.
+  $('ifRanked').classList.toggle('off', !last?.noPp);
+  const noPp = !!last?.noPp && $('ppCol').classList.contains('off');
+  tag.classList.toggle('off', !map.rework && !map.reworkFailed && !noPp);
+  tag.classList.toggle('failed', !!map.reworkFailed);
+  tag.replaceChildren();
+  if (noPp) tag.append(map.rework || map.reworkFailed ? 'if ranked, ' : 'if ranked');
+  if (map.rework) {
+    tag.append(`${map.reworkKind ?? 'proposed'}: `);
+    const name = document.createElement('b');
+    name.textContent = map.rework;
+    tag.append(name);
+  } else if (map.reworkFailed) tag.append('rework failed, live pp');
 }
 
 // The graph fills in up to where the music is: the play, or the song select preview.
@@ -201,7 +240,9 @@ function setProgress(time) {
 }
 
 function setLive(l) {
+  const relabel = !!l.noPp !== !!last?.noPp;
   last = l;
+  if (relabel) showLabel();
   // Unless that's turned off, the leaderboard layout is only up during a play, and fades out with the final numbers.
   if (!l.connected || (corner && fade && (l.status !== 'Playing' || l.ended))) { $('card').classList.add('hidden'); return; }
   if (map) $('card').classList.remove('hidden');
@@ -236,6 +277,8 @@ function setSettings(st) {
   $('ppCol').classList.toggle('off', !st.showPp);
   $('fcLine').classList.toggle('off', !st.showFcPp);
   $('statsRow').classList.toggle('off', !st.showStats);
+  showLabel();
+  scrollTitle(); // the theme changes the font
   fade = st.leaderboardFade;
   if (last) setLive(last);
 }
@@ -246,6 +289,7 @@ function tick() {
     if (Math.abs(target[k] - shown[k]) < 0.05) shown[k] = target[k];
   }
   $('pp').textContent = Math.round(shown.pp);
+  $('ppBox').classList.toggle('huge', Math.round(shown.pp) >= 100000);
   $('fcPp').textContent = Math.round(shown.fcPp);
   if (comparing) {
     $('livePp').textContent = Math.round(shown.livePp);

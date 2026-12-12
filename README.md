@@ -37,11 +37,14 @@ Copy its URL from the app's **Leaderboard** tab (`http://localhost:24051/leaderb
 
 - **Sort by** pp or score.
 - **Replays work too**: the climbing row gets the replay player's name and avatar.
+- **Player card:** picture, name, world rank, flag and country rank of whoever is playing, at the top left, just under osu!'s default health bar. Ranks can be up to an hour old. Turn it off in the Leaderboard tab if it covers something in your skin.
 - **Already on the leaderboard?** Your old score stays as a dimmed "your best" row.
 - **It fades out between plays**, so it never covers the results screen. Untick **Fade out between plays** to keep it up.
 - **Scores are at most 2 minutes old** when a play starts, and stay put while you play. **Refresh scores** reads them again right away.
 
 osu! only gives out the top 100 scores of a map, so below that it says "Outside the top 100". A "~" before someone's pp means osu! hasn't worked it out yet and the app did; "-" means osu! gives that score no pp.
+
+**Loved and unranked maps** give no pp. The overlay still works it out, and labels it "if ranked"; the leaderboard then always sorts by score.
 
 ## Is the pp right?
 
@@ -91,7 +94,7 @@ When a new version is out, the app window shows **Update available**. One click 
 
 **Is it safe to use with osu!?** It only reads osu!'s memory, the same way other stream overlays (like tosu) do. It never writes to osu! or changes the game.
 
-**Does it send anything anywhere?** It checks GitHub for updates. While the leaderboard layout is open, or when you click Refresh scores, it asks track.cyceph.xyz for the selected map's scores, and sends the player's name once to look up their avatar. Nothing else leaves your PC.
+**Does it send anything anywhere?** It checks GitHub for updates. While the leaderboard layout is open, or when you click Refresh scores, it asks track.cyceph.xyz for the selected map's scores, and sends the player's name to look up their avatar, country and ranks, with the pictures coming from osu!. Nothing else leaves your PC.
 
 **The window says "Waiting for osu!...".** Make sure osu!stable is running. If you run osu! as administrator, run this app as administrator too.
 

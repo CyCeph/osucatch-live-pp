@@ -128,6 +128,7 @@ internal sealed class MainWindow : Form
         var fade = check("Fade out between plays", () => settings.LeaderboardFade, v => settings.LeaderboardFade = v);
         fade.Margin = new Padding(0, 10, 0, 0);
         page.Controls.Add(fade);
+        page.Controls.Add(check("Player card: picture, flag, world and country rank", () => settings.ShowPlayer, v => settings.ShowPlayer = v));
 
         var scores = row();
         scores.Margin = new Padding(0, 14, 0, 0);

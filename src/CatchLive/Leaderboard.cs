@@ -5,6 +5,9 @@ using CatchLive.Stable;
 
 namespace CatchLive;
 
+/// <summary>The player card's contents. Country is a two-letter code; ranks are osu!catch ranks, null for inactive players.</summary>
+public record PlayerInfo(string Username, string AvatarUrl, string? Country, int? Rank, int? CountryRank);
+
 public record BoardScore(long Id, string Username, string AvatarUrl, string Grade, long Score, int Combo, int Misses, double Accuracy, string[] Mods, double? Pp, bool Estimated);
 
 public record Board(int BeatmapId, DateTime FetchedAt, BoardScore[] Scores);
@@ -197,25 +200,35 @@ internal sealed class LeaderboardFeed
         return key == "" ? "NM" : key;
     }
 
-    private readonly Dictionary<string, Task<string?>> avatars = new(StringComparer.OrdinalIgnoreCase);
+    private sealed class Lookup { public PlayerInfo? Info; public DateTime Due; public Task<PlayerInfo>? Task; }
+    private readonly Dictionary<string, Lookup> players = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>A player's avatar: from the map's scores when they're on it, else looked up once per name. Null until known.</summary>
-    public string? Avatar(string username)
+    /// <summary>A player's profile, or null until it's known. The website keeps its copy 30 minutes, so asking again sooner gives nothing new.</summary>
+    public PlayerInfo? Player(string username)
     {
         if (username == "") return null;
-        if (Current?.Scores.FirstOrDefault(s => string.Equals(s.Username, username, StringComparison.OrdinalIgnoreCase)) is { } score) return score.AvatarUrl;
-        if (!avatars.TryGetValue(username, out var lookup))
+        if (!players.TryGetValue(username, out var player)) players[username] = player = new Lookup();
+        if (player.Task is { IsCompleted: true } done)
         {
-            avatars[username] = lookup = Task.Run(async () =>
-            {
-                try
-                {
-                    using var json = JsonDocument.Parse(await http.GetStringAsync($"{site}/api/player?username={Uri.EscapeDataString(username)}"));
-                    return (string?)string.Create(CultureInfo.InvariantCulture, $"https://a.ppy.sh/{json.RootElement.GetProperty("id").GetInt32()}");
-                }
-                catch { return null; }
-            });
+            if (done.IsCompletedSuccessfully) player.Info = done.Result;
+            else _ = done.Exception;
+            player.Due = DateTime.UtcNow.AddMinutes(done.IsCompletedSuccessfully ? 30 : 3);
+            player.Task = null;
         }
-        return lookup.IsCompletedSuccessfully ? lookup.Result : null;
+        if (player.Task == null && DateTime.UtcNow >= player.Due) player.Task = Task.Run(() => readPlayer(username));
+        return player.Info;
+    }
+
+    /// <summary>A player's avatar: from the map's scores when they're on it, else from their profile. Null until known.</summary>
+    public string? Avatar(string username) =>
+        Current?.Scores.FirstOrDefault(s => string.Equals(s.Username, username, StringComparison.OrdinalIgnoreCase))?.AvatarUrl ?? Player(username)?.AvatarUrl;
+
+    private static async Task<PlayerInfo> readPlayer(string username)
+    {
+        using var json = JsonDocument.Parse(await http.GetStringAsync($"{site}/api/player?username={Uri.EscapeDataString(username)}"));
+        var p = json.RootElement;
+        int? number(string name) => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : null;
+        return new PlayerInfo(p.GetProperty("username").GetString()!, string.Create(CultureInfo.InvariantCulture, $"https://a.ppy.sh/{p.GetProperty("id").GetInt32()}"),
+            p.TryGetProperty("country", out var c) ? c.GetString() : null, number("rank"), number("countryRank"));
     }
 }

@@ -14,7 +14,8 @@ public record GameState(
     Hits? Hits,
     int Combo,
     string Player,
-    int Score);
+    int Score,
+    bool NoPp);
 
 /// <summary>
 /// Reads osu!stable's game state from its memory. Read-only: nothing in osu! is written or hooked.
@@ -66,6 +67,9 @@ public sealed class StableReader : IDisposable
         string? file = beatmap != 0 ? m.String(beatmap + 0x90) : null;
         string? osuFile = songsFolder != null && folder != null && file != null ? Path.Combine(songsFolder, folder, file) : null;
 
+        // osu!'s ranked status: 1 not submitted, 2 pending or graveyard, 4 ranked, 5 approved, 6 qualified, 7 loved. 0 is not known yet.
+        bool noPp = beatmap != 0 && m.Int(beatmap + 0x12C) is 1 or 2 or 6 or 7;
+
         int mods = menuModsSig != 0 ? m.Int(m.Ptr(menuModsSig + 0x9)) ?? 0 : 0;
         Hits? hits = null;
         int combo = 0, points = 0;
@@ -96,7 +100,7 @@ public sealed class StableReader : IDisposable
             }
         }
 
-        return new GameState(status, playTime, id, md5, osuFile, mods, hits, combo, player, points);
+        return new GameState(status, playTime, id, md5, osuFile, mods, hits, combo, player, points, noPp);
     }
 
     /// <summary>osu!'s Songs folder: BeatmapDirectory from the user's osu!.*.cfg, else Songs next to osu!.exe.</summary>

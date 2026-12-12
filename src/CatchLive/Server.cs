@@ -274,8 +274,11 @@ internal sealed class Server(Settings settings)
                 player = playing ? state.Player : null,
                 localPlayer = reader.LocalPlayer,
                 avatar = playing && boardOpen ? Leaderboard.Avatar(state.Player) : null,
+                playerInfo = boardOpen && settings.ShowPlayer ? Leaderboard.Player(playing ? state.Player : reader.LocalPlayer) : null,
                 score = playing ? state.Score : 0,
                 silver = (state.Mods & (8 | 1024)) != 0,
+                // Only ranked maps give pp; the overlays say so when this one doesn't.
+                noPp = state.NoPp,
                 rankPp = (livePp ?? live)?.Pp ?? 0,
             });
         }
@@ -329,6 +332,7 @@ internal sealed class Server(Settings settings)
             settings.BackgroundOpacity,
             settings.LeaderboardSort,
             settings.LeaderboardFade,
+            settings.ShowPlayer,
         }, json);
         broadcast(lastSettings);
     }
