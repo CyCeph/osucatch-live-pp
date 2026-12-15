@@ -26,7 +26,33 @@
   iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   /* osu!'s playfield starts 384px in on a 1920x1080 screen, and fruits at its edge stick out past that. */
   #board { position: absolute; left: 12px; top: 180px; width: 328px; opacity: 0; transition: opacity 0.4s ease; }
-  #board.on, #player.on { opacity: var(--opacity, 1); }
+  #board.on, #player.on, .extra.on { opacity: var(--opacity, 1); }
+  /* The combo and the time: under the leaderboard, in the same column. */
+  .extra { position: absolute; left: 12px; border-radius: 10px; background: var(--panel); opacity: 0; transition: opacity 0.4s ease; }
+  #combo { top: 838px; width: 328px; height: 52px; padding: 0 14px; display: flex; align-items: baseline; line-height: 50px; font-size: 19px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  #combo b { font-size: 30px; font-weight: 700; color: var(--text); }
+  #comboBest { margin-left: 8px; }
+  #counter { top: 1012px; width: 224px; padding: 0 14px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  #counter.fc { width: 280px; }
+  #counter > :first-child { line-height: 46px; font-size: 21px; }
+  #counter b { font-size: 32px; font-weight: 700; color: var(--number, var(--text)); }
+  #counter b + small { font-size: 21px; color: var(--number, var(--text)); }
+  #counter:not(.fc) #counterFc { display: none; }
+  /* Pp that osu! doesn't give is always labelled. */
+  #counterLabel { font-size: 13px; line-height: 16px; margin: -6px -5px 0; padding: 0 5px 6px; overflow: hidden; text-overflow: ellipsis; }
+  #counterLabel:empty { display: none; }
+  #time { top: 898px; width: 110px; height: 110px; padding: 8px; }
+  #time:not(.bar) { width: 110px !important; } /* whatever the bar was stretched to */
+  #time.bar { width: 328px; height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; }
+  #time:not(.bar) > :not(svg), #time.bar > svg { display: none; }
+  #timeTrack { flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 25%, transparent); }
+  #timeFill { height: 100%; border-radius: 4px; background: var(--text); }
+  #timeEnd { color: var(--muted); }
+  #time svg { display: block; width: 100%; height: 100%; }
+  #time svg, #timeTrack { filter: var(--outline, none); }
+  #time circle { fill: none; stroke: color-mix(in srgb, var(--text) 25%, transparent); stroke-width: 4; }
+  #time #timeDone { stroke: var(--text); transform: rotate(-90deg); transform-origin: center; }
+  #time text { fill: var(--text); font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
   /* Who's playing. Between osu!'s default health bar, which ends 48px down, and its replay text, which starts at 132. */
   #player {
     position: absolute; left: 12px; top: 54px; width: 328px; height: 72px; padding: 0 14px 0 8px;
@@ -79,7 +105,9 @@
   .grade.D { background: #ff8089; }
   .info { min-width: 0; padding-left: 4px; }
   .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
-  .name { font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  /* The padding keeps a text outline from being cut off with the overflow. */
+  .name { font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; padding: 0 5px; margin: 0 -5px; }
+  .grade, .mod, .pic { text-shadow: none; }
   .pp { color: var(--number, inherit); font-size: 22px; font-weight: 700; }
   .pp small { font-size: 14px; font-weight: 600; color: var(--muted); }
   .sub { font-size: var(--sub, 15px); font-weight: 600; color: var(--muted); gap: 6px; }
@@ -109,6 +137,10 @@
   <div id="caption"></div>
   <div id="rows"><div id="outside">Outside the top 100</div></div>
 </div>
+<div id="combo" class="extra"><b id="comboNow">0</b>/<span id="comboMap">0</span>&nbsp;Combo<span id="comboBest"></span></div>
+<div id="counter" class="extra"><div><b id="counterPp">0</b><small>pp</small><span id="counterFc">/<span id="counterFcPp">0</span>pp</span></div><div id="counterLabel"></div></div>
+<div id="time" class="extra"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30"/><circle id="timeDone" cx="32" cy="32" r="30" pathLength="100" stroke-dasharray="0 100"/><text id="timeText" x="32" y="32">00:00</text></svg>
+  <span id="timeNow">00:00</span><div id="timeTrack"><div id="timeFill"></div></div><span id="timeEnd">00:00</span></div>
 <script>
 const $ = id => document.getElementById(id);
 const ROW = 74, GAP = 30;
@@ -136,8 +168,9 @@ document.body.prepend(card);
 
 let map = null, board = { beatmapId: 0, scores: [] }, live = null;
 const rows = new Map(); // score id -> row
-let me = null, shownPp = 0;
-let showCard = true, sortSetting = 'pp', sortBy = 'pp', fade = true;
+let me = null, shownPp = 0, countedPp = 0, countedFc = 0;
+let toggles = { player: true, combo: false, time: false, counter: false, timeStyle: 'ring', counterStyle: 'pp' }; // what the layout editor's menu sets besides the layout
+let sortSetting = 'pp', sortBy = 'pp', fade = true;
 const value = s => sortBy === 'score' ? s.score : s.pp ?? -1;
 
 const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
@@ -296,6 +329,25 @@ function showPlayer() {
   if (p.country) $('flag').src = flagUrl(p.country);
   setText(q('#country span'), p.countryRank != null ? rank(p.countryRank) : '');
 }
+// The combo out of the map's with the best so far, and how far into the map the play is.
+function showExtras() {
+  const on = !!live?.connected && !!map && (live.status === 'Playing' && !live.ended || !fade);
+  for (const id of ['combo', 'time', 'counter']) $(id).classList.toggle('on', on && toggles[id]);
+  if (!on) return; // the last numbers stay while they fade out
+  setText($('counterLabel'), [live.noPp && 'if ranked', map.rework ? `${map.reworkKind ?? 'proposed'}: ${map.rework}` : map.reworkFailed && 'rework failed, live pp'].filter(Boolean).join(', '));
+  setText($('comboNow'), String(live.combo ?? 0));
+  setText($('comboMap'), String(map.maxCombo));
+  setText($('comboBest'), live.status === 'Playing' ? `(${live.maxCombo})` : '');
+  // From the first object to the last, in real seconds: DT maps go by faster.
+  const length = Math.max(1, map.lastObjectTime - map.firstObjectTime), played = Math.max(0, Math.min(length, (live.time ?? 0) - map.firstObjectTime));
+  const second = /DT|NC/.test(map.mods) ? 1500 : /HT|DC/.test(map.mods) ? 750 : 1000;
+  const clock = ms => [Math.floor(ms / second / 60), Math.floor(ms / second % 60)].map(n => String(n).padStart(2, '0')).join(':');
+  $('timeDone').setAttribute('stroke-dasharray', `${(played / length * 100).toFixed(1)} 100`);
+  $('timeFill').style.width = `${(played / length * 100).toFixed(1)}%`;
+  setText($('timeText'), clock(played));
+  setText($('timeNow'), clock(played));
+  setText($('timeEnd'), clock(length));
+}
 $('flag').onerror = () => $('flag').classList.add('off');
 
 function setLive(l) {
@@ -303,8 +355,10 @@ function setLive(l) {
   const retry = !!live && l.status === 'Playing' && (l.time ?? 0) < (live.time ?? 0) - 1000;
   live = l;
   showPlayer();
+  showExtras();
   updateSort();
   if (retry || l.rankPp === 0 && l.status === 'Playing') shownPp = 0;
+  if (retry) countedPp = 0;
   layout(retry);
   results.live(l);
 }
@@ -315,6 +369,9 @@ function tick() {
     if (Math.abs(live.rankPp - shownPp) < 0.05) shownPp = live.rankPp;
     setText(me.pp, String(Math.round(shownPp)));
   }
+  const glide = (from, to) => Math.abs(to - from) < 0.5 ? to : from + (to - from) * 0.25;
+  setText($('counterPp'), String(Math.round(countedPp = glide(countedPp, live?.pp ?? 0))));
+  setText($('counterFcPp'), String(Math.round(countedFc = glide(countedFc, live?.fcPp ?? 0))));
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -339,7 +396,9 @@ function subSize(font) {
 
 function applyLayout(next = places) {
   places = next;
-  for (const id of ['player', 'board']) {
+  $('time').classList.toggle('bar', toggles.timeStyle === 'bar');
+  $('counter').classList.toggle('fc', toggles.counterStyle === 'fc');
+  for (const id of ['player', 'board', 'combo', 'time', 'counter']) {
     place($(id), places?.[id]);
     if (settings) dress($(id), places?.[id]?.look, settings);
   }
@@ -347,7 +406,14 @@ function applyLayout(next = places) {
   const rowsNow = places?.board?.height ?? 8;
   if (rowsNow !== count) { count = rowsNow; layout(true); }
   $('board').style.visibility = places?.board?.show === false ? 'hidden' : '';
+  // The bar is wider than the ring and the ring taller, so at an edge the other one might not fit.
+  const t = places?.time;
+  if (t) {
+    $('time').style.left = `${Math.max(0, Math.min(t.x, 1920 - $('time').offsetWidth * t.scale))}px`;
+    if (!t.bottom) $('time').style.top = `${Math.max(0, Math.min(t.y, 1080 - $('time').offsetHeight * t.scale))}px`;
+  }
   card.contentWindow?.placeCard?.(places?.card ?? null);
+  showExtras();
 }
 
 function setSettings(st) {
@@ -358,11 +424,11 @@ function setSettings(st) {
   const root = document.documentElement.style;
   root.setProperty('--accent', st.accent);
   sortSetting = st.leaderboardSort;
-  if (!dragging?.()) { showCard = st.showPlayer; applyLayout(st.layout); }
+  if (!dragging?.()) { toggles = { player: st.showPlayer, combo: st.showCombo, time: st.showTime, counter: st.showCounter, timeStyle: st.timeStyle, counterStyle: st.counterStyle }; applyLayout(st.layout); }
   document.body.style.fontFamily = fontStack(st.font);
   updateSort();
   results.settings(st);
-  if (st.leaderboardFade !== fade) { fade = st.leaderboardFade; layout(false); showPlayer(); }
+  if (st.leaderboardFade !== fade) { fade = st.leaderboardFade; layout(false); showPlayer(); showExtras(); }
   document.body.classList.toggle('track', st.theme === 'track');
   root.setProperty('--panel', rgba(themeLook(st).background, st.backgroundOpacity));
 }
@@ -373,7 +439,7 @@ function connect() {
   ws.onmessage = e => {
     const msg = JSON.parse(e.data);
     if (msg.type === 'settings') setSettings(msg);
-    else if (msg.type === 'map') { map = msg; layout(true); }
+    else if (msg.type === 'map') { map = msg; layout(true); showExtras(); }
     else if (msg.type === 'leaderboard') setBoard(msg);
     else if (msg.type === 'live' && !demo) setLive(msg);
   };
@@ -398,8 +464,8 @@ if (demo) setInterval(() => {
   if (board.beatmapId !== map.beatmapId || !board.scores.length) setBoard(demoBoard());
   if (preview) { if (!live) { results.pretend(); onclick = results.again; } return; }
   const f = (Date.now() / 20000) % 1, misses = f > 0.62 ? 2 : f > 0.35 ? 1 : 0;
-  setLive({ connected: true, status: 'Playing', time: f * 1e5, player: 'You', localPlayer: 'You', avatar: null, playerInfo: showCard ? { username: 'You', avatarUrl: '', country: 'NO', rank: 1234, countryRank: 12 } : null, silver: false,
-    rankPp: map.ssPp * Math.pow(f, 1.6) * (misses ? 0.93 : 1), score: Math.round(3.8e8 * f * f), accuracy: 99.6 - misses * 0.4, misses, maxCombo: Math.round(map.maxCombo * f) });
+  setLive({ connected: true, status: 'Playing', time: map.firstObjectTime + f * (map.lastObjectTime - map.firstObjectTime), combo: Math.round(map.maxCombo * f) % 700, player: 'You', localPlayer: 'You', avatar: null, playerInfo: toggles.player ? { username: 'You', avatarUrl: '', country: 'NO', rank: 1234, countryRank: 12 } : null, silver: false,
+    rankPp: map.ssPp * Math.pow(f, 1.6) * (misses ? 0.93 : 1), pp: map.ssPp * Math.pow(f, 1.6) * (misses ? 0.93 : 1), fcPp: map.ssPp * 0.985, score: Math.round(3.8e8 * f * f), accuracy: 99.6 - misses * 0.4, misses, maxCombo: Math.min(699, Math.round(map.maxCombo * f)) });
 }, 100);
 </script>
 <script src="/results.js"></script>

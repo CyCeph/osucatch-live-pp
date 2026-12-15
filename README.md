@@ -20,7 +20,7 @@ New to OBS overlays? The [step-by-step setup guide](docs/setup.md) walks through
 2. **Run** `osucatch-live-pp.exe`. osu! can be open or closed; the window says "Connected" once it finds the game. Keep it running while you stream.
 3. **Add it to OBS**: Sources, +, Browser. Paste the URL from the app's **PP card** tab (`http://localhost:24051/`) and set Width 470, Height 200. Streamlabs and other streaming apps work the same way, with their own browser source.
 
-<img src="docs/window.png" alt="The app window, connected to osu!, with the choice of pp above the tabs, and its PP card tab: the OBS URL, what to show, and size. Leaderboard and Settings are the other tabs." width="452">
+<img src="docs/window.png" alt="The app window, connected to osu!, with the choice of pp above the tabs, and its PP card tab: the OBS URL, the card styles, and size. Leaderboard and Settings are the other tabs." width="452">
 
 That's it. Play a catch map and the overlay fills in. To set it up without playing, click **Preview** in the app: it plays a pretend run over the map you have selected.
 
@@ -35,12 +35,12 @@ A second overlay for full-screen videos and streams: the map's top 100 on the le
 
 Copy its URL from the app's **Leaderboard** tab (`http://localhost:24051/leaderboard`) into a Browser Source with Width 1920 and Height 1080.
 
-- **Edit layout** (Leaderboard tab) opens an editor in your browser: drag the player card, leaderboard and pp card where you want them, stretch, scale or hide them. Click a part to give it its own colours, opacity and font. It saves as you go, and OBS follows along. **Save backup** keeps the layout in a small file you can load again or share. Still one source in OBS.
+- **Edit layout** (Leaderboard tab) opens an editor in your browser. Its menu has everything you can have on screen: the player card, leaderboard and pp card, plus a small pp counter (only pp, or pp / if FC), a combo counter and the time in the map (as a ring or a bar), which are off until you tick them. On the pp card you can switch each piece on or off, like the graph, misses or combo. Drag them where you want, stretch or scale them, and give each its own colours, opacity, font and text outline. It saves as you go, and OBS follows along. **Save backup** keeps the layout in a small file you can load again or share. Still one source in OBS.
 - **Results screen** (off until you tick it, Leaderboard tab): after a play, a full-screen page over osu!'s own results plays your pp back as it grew, shows where you missed, ends on your grade, and places the play among your top plays. **Preview** shows it on the selected map.
 - **Font:** any font installed on your PC, under **Settings**. It applies to both overlays.
 - **Sort by** pp or score.
 - **Replays work too**: the climbing row gets the replay player's name and avatar.
-- **Player card:** picture, name, world rank, flag and country rank of whoever is playing, at the top left, just under osu!'s default health bar. Ranks can be up to an hour old. Turn it off in the Leaderboard tab if it covers something in your skin.
+- **Player card:** picture, name, world rank, flag and country rank of whoever is playing, at the top left, just under osu!'s default health bar. Ranks can be up to an hour old. Turn it off in Edit layout if it covers something in your skin.
 - **Already on the leaderboard?** Your old score stays as a dimmed "your best" row.
 - **It fades out between plays**, so it never covers the results screen. Untick **Fade out between plays** to keep it up.
 - **Scores are at most 2 minutes old** when a play starts, and stay put while you play. **Refresh scores** reads them again right away.
@@ -61,7 +61,7 @@ Checked against 45 real scores (FCs and plays with up to 11 misses, NM and HR; e
 
 Everything is set in the app window, and the overlay changes as you click:
 
-- **Show or hide** the map title, the graph, current pp, if-FC pp and the stats row, and set the card's **size** (PP card tab)
+- **Pick a style** for the card, from the full one down to only the pp, or **Custom** to choose the map title, graph, current pp, if-FC pp and stats row yourself, and set the card's **size** (PP card tab)
 - **Theme**: Default, or track.cyceph.xyz (dark card, gold accent), for both overlays (Settings tab)
 - **Accent colour and background opacity** (Settings tab)
 

@@ -83,16 +83,47 @@ internal sealed class MainWindow : Form
         page.Controls.Add(hint("Your live pp in a small card. For the top 100 too, use Leaderboard."));
         page.Controls.Add(obsSource("", 470, 200));
 
-        page.Controls.Add(heading("Show"));
-        var show = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = Padding.Empty };
+        page.Controls.Add(heading("Style"));
+        var show = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
         show.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
-        show.Controls.Add(check("Map title", () => settings.ShowTitle, v => settings.ShowTitle = v));
-        show.Controls.Add(check("Current pp", () => settings.ShowPp, v => settings.ShowPp = v));
-        show.Controls.Add(check("Difficulty graph", () => settings.ShowGraph, v => settings.ShowGraph = v));
-        show.Controls.Add(check("If FC pp", () => settings.ShowFcPp, v => settings.ShowFcPp = v));
+        var title = check("Map title", () => settings.ShowTitle, v => settings.ShowTitle = v);
+        var pp = check("Current pp", () => settings.ShowPp, v => settings.ShowPp = v);
+        var graph = check("Difficulty graph", () => settings.ShowGraph, v => settings.ShowGraph = v);
+        var fcPp = check("If FC pp", () => settings.ShowFcPp, v => settings.ShowFcPp = v);
         var stats = check("Stars, accuracy, misses, combo", () => settings.ShowStats, v => settings.ShowStats = v);
-        show.Controls.Add(stats);
+        show.Controls.AddRange([title, pp, graph, fcPp, stats]);
         show.SetColumnSpan(stats, 2);
+
+        // Ready-made sets of those tickboxes, as small pictures; the tickboxes only show with Custom.
+        var styles = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Margin = Padding.Empty };
+        var now = new CardParts(settings.ShowTitle, settings.ShowGraph, settings.ShowPp, settings.ShowFcPp, settings.ShowStats);
+        bool known = false;
+        foreach (var (name, parts) in new (string, CardParts?)[]
+        {
+            ("Full", new(true, true, true, true, true)), ("No graph", new(true, false, true, true, true)), ("Pp and stats", new(false, false, true, true, true)),
+            ("Pp / if FC", new(false, false, true, true, false)), ("Only pp", new(false, false, true, false, false)), ("Custom", null),
+        })
+        {
+            var tile = new StyleTile(parts, () => ColorTranslator.FromHtml(settings.Accent)) { Text = name, Size = new Size(134, 76), Margin = new Padding(0, 0, 6, 6), Checked = parts == now || parts == null && !known };
+            known |= parts == now;
+            tiles.Add(tile);
+            tile.CheckedChanged += (_, _) =>
+            {
+                if (!tile.Checked) return;
+                show.Visible = parts == null;
+                if (parts != null)
+                {
+                    // All of them first: each tickbox sends the settings on when it changes.
+                    (settings.ShowTitle, settings.ShowGraph, settings.ShowPp, settings.ShowFcPp, settings.ShowStats) = parts;
+                    (title.Checked, graph.Checked, pp.Checked, fcPp.Checked, stats.Checked) = parts;
+                    changed();
+                }
+                fit();
+            };
+            styles.Controls.Add(tile);
+        }
+        show.Visible = !known;
+        page.Controls.Add(styles);
         page.Controls.Add(show);
 
         var size = row();
@@ -112,7 +143,7 @@ internal sealed class MainWindow : Form
         var layoutRow = row();
         layoutRow.Margin = new Padding(0, 9, 0, 0);
         layoutRow.Controls.Add(button("Edit layout", () => open($"http://localhost:{server.Port}/leaderboard?edit")));
-        layoutRow.Controls.Add(label("Move, resize or hide each part, in your browser."));
+        layoutRow.Controls.Add(label("Choose what's on screen, move it and style it."));
         page.Controls.Add(layoutRow);
 
         var sortRow = row();
@@ -131,8 +162,6 @@ internal sealed class MainWindow : Form
         var fade = check("Fade out between plays", () => settings.LeaderboardFade, v => settings.LeaderboardFade = v);
         fade.Margin = new Padding(0, 4, 0, 3);
         page.Controls.Add(fade);
-        var player = check("Player card: picture, flag, world and country rank", () => settings.ShowPlayer, v => settings.ShowPlayer = v);
-        page.Controls.Add(player);
         var resultsRow = row();
         var resultsCheck = check("Results screen after a play, over osu!'s own", () => settings.ShowResults, v => settings.ShowResults = v);
         resultsCheck.Anchor = AnchorStyles.Left;
@@ -140,11 +169,11 @@ internal sealed class MainWindow : Form
         resultsRow.Controls.Add(resultsCheck);
         resultsRow.Controls.Add(button("Preview results", () => open($"http://localhost:{server.Port}/leaderboard?results")));
         page.Controls.Add(resultsRow);
-        server.LayoutEdited += (layout, showPlayer) => ui(() =>
+        server.LayoutEdited += m => ui(() =>
         {
-            settings.Layout = layout;
-            settings.ShowPlayer = showPlayer;
-            player.Checked = showPlayer;
+            settings.Layout = m.Layout;
+            (settings.ShowPlayer, settings.ShowCombo, settings.ShowTime, settings.ShowCounter) = (m.ShowPlayer, m.ShowCombo, m.ShowTime, m.ShowCounter);
+            (settings.TimeStyle, settings.CounterStyle) = (m.TimeStyle!, m.CounterStyle!);
             changed();
         });
 
@@ -630,6 +659,7 @@ internal sealed class MainWindow : Form
         paintButton(updateButton, accent);
         paintCopy();
         foreach (var c in checks) c.Invalidate();
+        foreach (var t in tiles) t.Invalidate();
         showMode();
     }
 
@@ -758,6 +788,71 @@ internal sealed class MainWindow : Form
         protected override void OnParentChanged(EventArgs e) { base.OnParentChanged(e); follow(); }
         protected override void OnParentFontChanged(EventArgs e) { base.OnParentFontChanged(e); follow(); }
         private void follow() { if (Parent != null) Font = new Font(Parent.Font, FontStyle.Bold); }
+    }
+
+    private readonly List<StyleTile> tiles = [];
+    private sealed record CardParts(bool Title, bool Graph, bool Pp, bool FcPp, bool Stats);
+
+    /// <summary>One style of the pp card, as a small picture to click. Without parts it's the one for choosing them yourself.</summary>
+    private sealed class StyleTile(CardParts? parts, Func<Color> accent) : RadioButton
+    {
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            float u = DeviceDpi / 96f;
+            bool hover = ClientRectangle.Contains(PointToClient(MousePosition));
+            g.Clear(hover || Checked ? ControlPaint.Light(field, 0.1f) : field);
+            var colour = readable(accent());
+            using var small = new Font(Font.FontFamily, 7f, FontStyle.Bold);
+            using var big = new Font(Font.FontFamily, 11f, FontStyle.Bold);
+            using var quiet = new SolidBrush(muted);
+            void words(string s, Font font, Color c, float x, float y) => TextRenderer.DrawText(g, s, font, new Point((int)(x * u), (int)(y * u)), c, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            void line(float x, float y, float w) => g.FillRectangle(quiet, x * u, y * u, w * u, 2 * u);
+            void card(float x, float y, float w, float h) { using var fill = new SolidBrush(back); g.FillRectangle(fill, x * u, y * u, w * u, h * u); }
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            if (parts == null)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    using var edge = new Pen(i == 1 ? muted : colour, 1.4f * u);
+                    g.DrawRectangle(edge, 42 * u, (10 + i * 13) * u, 8 * u, 8 * u);
+                    line(56, 13 + i * 13, i == 1 ? 24 : 34);
+                }
+            }
+            else if (!parts.Stats)
+            {
+                int w = parts.FcPp ? 100 : 54, x = (134 - w) / 2;
+                card(x, 14, w, 28);
+                words("451pp", big, text, x + 6, 18);
+                if (parts.FcPp) words("/480pp", small, muted, x + 52, 24);
+            }
+            else
+            {
+                int h = parts.Graph ? 44 : parts.Title ? 31 : 22, y = 6 + (44 - h) / 2;
+                card(15, y, 104, h);
+                y += 5;
+                if (parts.Title) { line(21, y, 52); y += 7; }
+                if (parts.Graph)
+                {
+                    using var pen = new Pen(colour, 1.4f * u);
+                    g.DrawCurve(pen, Enumerable.Range(0, 24).Select(i => new PointF((21 + i * 4) * u, (y + 6 - 5 * MathF.Sin(i * 0.9f) * MathF.Cos(i * 0.31f)) * u)).ToArray());
+                    y += 15;
+                }
+                words("451pp", small, text, 21, y);
+                line(78, y + 2, 35);
+                line(66, y + 8, 47);
+            }
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(0, (int)(54 * u), Width, (int)(20 * u)), Checked ? colour : text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+            if (Checked || hover || Focused && ShowFocusCues)
+            {
+                int thick = Checked ? (int)MathF.Round(2 * u) : 1;
+                ControlPaint.DrawBorder(g, ClientRectangle, Checked ? colour : muted, thick, ButtonBorderStyle.Solid, Checked ? colour : muted, thick, ButtonBorderStyle.Solid, Checked ? colour : muted, thick, ButtonBorderStyle.Solid, Checked ? colour : muted, thick, ButtonBorderStyle.Solid);
+            }
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4), text, field);
+        }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Invalidate(); }
     }
 
     /// <summary>A checkbox in the accent colour, like the rest of the window; Windows always draws its own in blue.</summary>

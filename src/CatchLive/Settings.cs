@@ -8,11 +8,12 @@ namespace CatchLive;
 /// <paramref name="Width"/> is before scaling, null for the standard one. <paramref name="Height"/> is the pp card's
 /// graph height, or the leaderboard's number of rows.
 /// </summary>
-public sealed record Place(double X, double Y, double Scale, bool Bottom, bool Show, double? Width = null, double? Height = null, Look? Look = null);
+public sealed record Place(double X, double Y, double Scale, bool Bottom, bool Show, double? Width = null, double? Height = null, Look? Look = null, string[]? Hide = null);
 
-/// <summary>A part's own colours (#rrggbb), opacities (percent) and font. Null follows the settings for both overlays.</summary>
+/// <summary>A part's own colours (#rrggbb), opacities (percent), font and text outline (pixels). Null follows the settings for both overlays.</summary>
 public sealed record Look(string? Accent = null, string? Text = null, string? Number = null, string? Background = null,
-    int? BackgroundOpacity = null, int? Opacity = null, string? Font = null);
+    int? BackgroundOpacity = null, int? Opacity = null, string? Font = null,
+    int? Outline = null, string? OutlineColor = null);
 
 /// <summary>Overlay settings, saved in %APPDATA%\osucatch-live-pp\settings.json and pushed to every open overlay when changed.</summary>
 public sealed class Settings
@@ -30,9 +31,19 @@ public sealed class Settings
     public bool LeaderboardFade { get; set; } = true;
     /// <summary>The player's picture, flag and ranks above the leaderboard.</summary>
     public bool ShowPlayer { get; set; } = true;
+    /// <summary>"25/1604 Combo (828)" on the leaderboard layout: the combo, the map's, and the best so far.</summary>
+    public bool ShowCombo { get; set; }
+    /// <summary>On the leaderboard layout, only the pp in a small box, apart from the pp card.</summary>
+    public bool ShowCounter { get; set; }
+    /// <summary>"pp", or "fc" for "451pp/480pp": the pp now and if the rest is an FC.</summary>
+    public string CounterStyle { get; set; } = "pp";
+    /// <summary>On the leaderboard layout, a ring or bar that fills as the map goes by, with the time played.</summary>
+    public bool ShowTime { get; set; }
+    /// <summary>"ring" or "bar".</summary>
+    public string TimeStyle { get; set; } = "ring";
     /// <summary>A full-screen results screen over osu!'s own, after a play.</summary>
     public bool ShowResults { get; set; }
-    /// <summary>Where the layout editor put the leaderboard layout's parts ("player", "board", "card"). Null is the standard layout.</summary>
+    /// <summary>Where the layout editor put the leaderboard layout's parts ("player", "board", "card", "combo", "time", "counter"). Null is the standard layout.</summary>
     public Dictionary<string, Place>? Layout { get; set; }
     /// <summary>An installed font for both overlays, or empty for the theme's own.</summary>
     public string Font { get; set; } = "";

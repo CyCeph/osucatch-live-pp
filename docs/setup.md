@@ -62,7 +62,7 @@ Everything is in the app window, and the overlay updates right away:
 
 On the **PP card** tab:
 
-- **Show**: tick or untick the map title, graph, current pp, if-FC pp and the stats row.
+- **Style**: click the picture you like, from the full card down to only the pp. **Custom** lets you choose each thing yourself.
 - **Size (%)** of the card.
 
 On the **Leaderboard** tab: sort by pp or score, and whether it fades out between plays.

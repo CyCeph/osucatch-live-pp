@@ -20,8 +20,8 @@ internal sealed class Server(Settings settings)
 {
     /// <summary>Raised when anything the window shows about the connection changes: the properties below.</summary>
     public event Action? Changed;
-    /// <summary>The layout editor moved something: the new layout, and whether the player card shows.</summary>
-    public event Action<Dictionary<string, Place>?, bool>? LayoutEdited;
+    /// <summary>The layout editor moved something: the new layout, and which parts show.</summary>
+    public event Action<LayoutMessage>? LayoutEdited;
     private volatile string? osuFile; // the selected map
     public bool OsuFound { get; private set; }
     public bool MapLoaded { get; private set; }
@@ -167,16 +167,18 @@ internal sealed class Server(Settings settings)
         try
         {
             if (JsonSerializer.Deserialize<LayoutMessage>(message, json) is not { Type: "layout" } m) return;
-            static bool fine(Place p) => p is { X: >= 0 and <= 1920, Y: >= 0 and <= 1080, Scale: >= 0.1 and <= 5, Width: null or (>= 100 and <= 5000), Height: null or (>= 0 and <= 3000) } && (p.Look == null || fineLook(p.Look));
-            static bool fineLook(Look l) => l is { BackgroundOpacity: null or (>= 0 and <= 100), Opacity: null or (>= 0 and <= 100), Font: null or { Length: <= 64 } }
-                && new[] { l.Accent, l.Text, l.Number, l.Background }.All(c => c == null || Regex.IsMatch(c, "^#[0-9a-fA-F]{6}$"));
-            if (m.Layout != null && !(m.Layout.Keys.All(k => k is "player" or "board" or "card") && m.Layout.Values.All(fine))) return;
-            LayoutEdited?.Invoke(m.Layout, m.ShowPlayer);
+            static bool fine(Place p) => p is { X: >= 0 and <= 1920, Y: >= 0 and <= 1080, Scale: >= 0.1 and <= 5, Width: null or (>= 100 and <= 5000), Height: null or (>= 0 and <= 3000) } && (p.Look == null || fineLook(p.Look))
+                && (p.Hide == null || p.Hide.Length <= 8 && p.Hide.All(h => h is "title" or "graph" or "pp" or "fc" or "stars" or "acc" or "misses" or "combo"));
+            static bool fineLook(Look l) => l is { BackgroundOpacity: null or (>= 0 and <= 100), Opacity: null or (>= 0 and <= 100), Font: null or { Length: <= 64 }, Outline: null or (>= 0 and <= 5) }
+                && new[] { l.Accent, l.Text, l.Number, l.Background, l.OutlineColor }.All(c => c == null || Regex.IsMatch(c, "^#[0-9a-fA-F]{6}$"));
+            if (m.Layout != null && !(m.Layout.Keys.All(k => k is "player" or "board" or "card" or "combo" or "time" or "counter") && m.Layout.Values.All(fine))) return;
+            if (m.TimeStyle is not ("ring" or "bar") || m.CounterStyle is not ("pp" or "fc")) return;
+            LayoutEdited?.Invoke(m);
         }
         catch (JsonException) { }
     }
 
-    private sealed record LayoutMessage(string? Type, Dictionary<string, Place>? Layout, bool ShowPlayer);
+    public sealed record LayoutMessage(string? Type, Dictionary<string, Place>? Layout, bool ShowPlayer, bool ShowCombo, bool ShowTime, bool ShowCounter, string? TimeStyle, string? CounterStyle);
 
     private void removeClient(WebSocket socket)
     {
@@ -398,6 +400,11 @@ internal sealed class Server(Settings settings)
             settings.LeaderboardSort,
             settings.LeaderboardFade,
             settings.ShowPlayer,
+            settings.ShowCombo,
+            settings.ShowTime,
+            settings.TimeStyle,
+            settings.ShowCounter,
+            settings.CounterStyle,
             settings.ShowResults,
             settings.Layout,
             settings.Font,

@@ -32,4 +32,9 @@ function dress(el, look, st) {
   set('--opacity', look.opacity != null && String(look.opacity / 100));
   el.style.color = look.text ?? '';
   el.style.fontFamily = fontStack(look.font);
+  // Around the text, for parts without a background. The time's ring and bar aren't text, so they get it as a filter.
+  const wide = look.outline ?? 0, colour = look.outlineColor ?? '#000000';
+  const around = [...Array(16)].map((_, i) => [Math.cos(i * Math.PI / 8) * wide, Math.sin(i * Math.PI / 8) * wide].map(n => `${n.toFixed(2)}px`).join(' '));
+  el.style.textShadow = wide ? around.map(at => `${at} 0 ${colour}`).join(', ') : '';
+  set('--outline', wide && ['1px 0', '-1px 0', '0 1px', '0 -1px'].map(at => `drop-shadow(${at.replace('1', wide * 0.8)} 0 ${colour})`).join(' '));
 }

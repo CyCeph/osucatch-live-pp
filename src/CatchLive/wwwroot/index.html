@@ -57,7 +57,8 @@
   .card { opacity: var(--opacity, 1); }
   .card.hidden { opacity: 0; }
   .map { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  /* The padding keeps a text outline from being cut off with the overflow. */
+  .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; padding: 0 5px; margin: 0 -5px; }
   .title span { display: inline-block; white-space: pre; }
   /* A title that doesn't fit scrolls (scrollTitle); the fade shows there's more. */
   .title.long { mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
@@ -81,7 +82,7 @@
   .off { display: none !important; }
   /* Shown beside the pp whenever it isn't live pp. Quiet on purpose, but always there. */
   .rework {
-    min-width: 0; font-size: 12px; color: var(--muted);
+    min-width: 0; font-size: 12px; color: var(--muted); padding: 0 5px; margin: 0 -5px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .rework b { color: var(--text); font-weight: 600; }
@@ -94,6 +95,18 @@
   body:not(.corner) .card:has(#cmpPp:not(.off)) .graph { height: 46px; }
   .up { color: var(--good); }
   .down { color: var(--miss); }
+  /* Only pp, or "451pp/480pp": as small as what's in it. */
+  body:not(.corner) .card.mini { width: fit-content; min-width: 130px; }
+  body:not(.corner) .mini .row { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 6px 0; }
+  body:not(.corner) .mini .side, body:not(.corner) .mini .topline { display: contents; }
+  body:not(.corner) .mini #ifRanked:not(.off) { position: static; display: block; margin: 6px 0 0; }
+  body:not(.corner) .mini .fc { order: -1; font-size: 22px; color: var(--muted); }
+  body:not(.corner) .mini #ppCol { order: -2; }
+  body:not(.corner) .mini .fc b { font-weight: inherit; }
+  body:not(.corner) .mini .fc::before { content: "/"; }
+  body:not(.corner) .mini #fcLabel { display: none; }
+  body:not(.corner) .mini .rework { grid-column: 1 / -1; justify-self: start; }
+  body:not(.corner) .map:not(.off) + .graph.off + .row { margin-top: 10px; }
   /* Bottom right of the 1920x1080 leaderboard layout, narrow enough to stay beside the playfield
      and above osu!'s chat buttons and frame time. */
   body.corner { padding: 0; }
@@ -115,6 +128,7 @@
   body.corner .cmp, body.corner .rework { font-size: 15px; }
   /* The layout editor can make it narrower, and wide enough for one line under the graph. */
   body.corner .stats { flex-wrap: wrap; row-gap: 2px; }
+  body.corner .stats:has(> .off) { justify-content: flex-start; gap: 2px 22px; }
   body.corner .wide .row { flex-direction: row; align-items: flex-end; }
   body.corner .wide .topline { justify-content: flex-end; flex-wrap: nowrap; }
   body.corner .wide .fc { order: 0; }
@@ -207,7 +221,7 @@ function scrollTitle() {
   const name = $('title').firstChild;
   if (!name) return;
   name.getAnimations().forEach(a => a.cancel());
-  const extra = name.offsetWidth - $('title').clientWidth;
+  const extra = name.offsetWidth - ($('title').clientWidth - 10); // its padding
   $('title').classList.toggle('long', extra > 0);
   if (extra <= 0) return;
   const distance = extra + 16, wait = 2500, glide = distance / 30 * 1000, total = 2 * (wait + glide); // 30px a second, past the fade
@@ -275,6 +289,12 @@ function setLive(l) {
 }
 
 let version = null, size = '', settings = null;
+// The pieces of the card that don't show: the layout editor's own choice for its card, or else the app's.
+function hiddenPieces(place) {
+  const s = settings;
+  if (place?.hide || !s) return place?.hide ?? []; // the editor can ask before the settings are here
+  return [!s.showTitle && 'title', !s.showGraph && 'graph', !s.showPp && 'pp', !s.showFcPp && 'fc', ...(s.showStats ? [] : ['stars', 'acc', 'misses', 'combo'])].filter(Boolean);
+}
 // The leaderboard page's editor calls this too.
 function placeCard(p) {
   const look = () => $('card').style.width + $('card').style.fontFamily, was = look();
@@ -284,6 +304,18 @@ function placeCard(p) {
     $('card').style.borderColor = (p?.look?.backgroundOpacity ?? settings.backgroundOpacity) === 0 ? 'transparent' : '';
   }
   $('card').classList.toggle('wide', p?.width >= 560);
+  if (settings) {
+    const hide = hiddenPieces(p), off = (el, ...pieces) => el.classList.toggle('off', pieces.every(piece => hide.includes(piece)));
+    off($('mapRow'), 'title');
+    off($('graph'), 'graph');
+    off($('ppCol'), 'pp');
+    off($('fcLine'), 'fc');
+    off($('statsRow'), 'stars', 'acc', 'misses', 'combo');
+    off($('stars').parentNode, 'stars');
+    off($('acc').parentNode, 'acc');
+    off($('missBox'), 'misses');
+    off($('combo').parentNode, 'combo');
+  }
   // Squeezed all the way down, the graph is gone.
   $('graph').style.height = p?.height != null ? `${p.height}px` : '';
   $('graph').style.display = p?.height === 0 ? 'none' : '';
@@ -308,11 +340,7 @@ function setSettings(st) {
   if (!corner) placeCard(null);
   else parent.applyLayout?.();
   document.body.style.fontFamily = fontStack(st.font);
-  $('mapRow').classList.toggle('off', !st.showTitle);
-  $('graph').classList.toggle('off', !st.showGraph);
-  $('ppCol').classList.toggle('off', !st.showPp);
-  $('fcLine').classList.toggle('off', !st.showFcPp);
-  $('statsRow').classList.toggle('off', !st.showStats);
+  $('card').classList.toggle('mini', st.showPp && !st.showTitle && !st.showGraph && !st.showStats);
   showLabel();
   scrollTitle(); // the theme changes the font
   fade = st.leaderboardFade;
