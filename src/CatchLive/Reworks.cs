@@ -6,12 +6,12 @@ namespace CatchLive;
 
 /// <summary>
 /// An osu! fork whose catch calculator PP mode can use instead of live pp: a proposed rework, or
-/// (<paramref name="Historical"/>) pp as it used to be.
+/// (<paramref name="Historical"/>) pp as it used to be, or (<paramref name="Confirmed"/>) as it will be.
 /// </summary>
-public sealed record Rework(string Id, string ShortName, string Description, string Repo, string Branch, bool Historical = false)
+public sealed record Rework(string Id, string ShortName, string Description, string Repo, string Branch, bool Historical = false, bool Confirmed = false)
 {
-    /// <summary>How the overlay and window mark its numbers: "proposed" or "historical".</summary>
-    public string Kind => Historical ? "historical" : "proposed";
+    /// <summary>How the overlay and window mark its numbers: "proposed" or "historical", or just "pp" for confirmed changes.</summary>
+    public string Kind => Historical ? "historical" : Confirmed ? "pp" : "proposed";
 }
 
 /// <summary>
@@ -24,9 +24,9 @@ public static class Reworks
 {
     public static readonly Rework[] All =
     [
-        new("pp-dev", "Next deploy", "Next deploy (confirmed changes so far)", "https://github.com/ppy/osu", "pp-dev"),
+        new("pp-dev", "Confirmed changes", "Confirmed changes (osu!'s next pp update, so far)", "https://github.com/ppy/osu", "pp-dev", Confirmed: true),
         new("trig0n-rework", "trig0n rework", "trig0n's catch rework", "https://github.com/vernonlim/osu", "autobalancer/trig0n-rework-dev"),
-        new("harmonic-weighting", "Harmonic weighting", "Harmonic weighting (part of the next deploy)", "https://github.com/trig0n03/osu", "harmonic-weighting"),
+        new("harmonic-weighting", "Harmonic weighting", "Harmonic weighting (part of the confirmed changes)", "https://github.com/trig0n03/osu", "harmonic-weighting"),
         new("edge-dash", "Edge dash", "trig0n's edge dash rework (unconfirmed)", "https://github.com/trig0n03/osu", "Edge-dash-rework"),
         new("visual-changes", "Visual changes", "trig0n's visual changes rework (unconfirmed)", "https://github.com/trig0n03/osu", "Visual-changes-rework"),
         new("pp-before-may2020", "Pre-May 2020", "osu!catch pp as it was before May 2020", "https://github.com/wulpine/osu", "pp-before-may2020", Historical: true),

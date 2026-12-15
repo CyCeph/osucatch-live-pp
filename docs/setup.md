@@ -20,7 +20,9 @@ Nothing else needs installing: the app carries everything it needs.
 
 Until an overlay is open in OBS, the window also shows three short steps that tick themselves off, with the next thing to do in bold. After that they disappear.
 
-Under them are three tabs: **PP card** and **Leaderboard**, one for each overlay, and **Settings** for what both share.
+Under them, **Calculate with** picks the pp both overlays show: leave it on **Live pp** for what osu! gives you, or try **Confirmed changes** or **Other reworks**. The overlay labels those, so viewers can tell they aren't osu!'s current pp.
+
+Then come three tabs: **PP card** and **Leaderboard**, one for each overlay, and **Settings** for what both share.
 
 Keep this window open while you stream: it's what feeds the overlay. You can minimize it.
 
@@ -62,7 +64,6 @@ On the **PP card** tab:
 
 - **Show**: tick or untick the map title, graph, current pp, if-FC pp and the stats row.
 - **Size (%)** of the card.
-- **PP mode**: switch to a proposed pp rework or pre-2020 pp. The overlay labels these so viewers can tell they aren't real pp. Leave it on **Live** for the pp osu! gives you.
 
 On the **Leaderboard** tab: sort by pp or score, and whether it fades out between plays.
 

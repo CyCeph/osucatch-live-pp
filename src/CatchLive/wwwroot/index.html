@@ -90,6 +90,8 @@
   /* Compare mode: live pp and how far the rework is from it. */
   .cmp { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; line-height: 1; margin-top: 6px; }
   .fc .cmp { font-size: 12px; margin-left: 6px; }
+  /* Its extra line comes out of the graph, so the card still fits the 200px OBS source. */
+  body:not(.corner) .card:has(#cmpPp:not(.off)) .graph { height: 46px; }
   .up { color: var(--good); }
   .down { color: var(--miss); }
   /* Bottom right of the 1920x1080 leaderboard layout, narrow enough to stay beside the playfield
@@ -106,13 +108,16 @@
   /* Six digits (unranked joke maps) still fit. */
   .pp.huge #pp { font-size: 0.75em; }
   body.corner .pp #ifRanked { position: static; font-size: 18px; margin-left: 8px; }
-  body.corner .topline { justify-content: space-between; flex-direction: row-reverse; }
+  /* A pp name that doesn't fit beside "if FC" goes under it. */
+  body.corner .topline { justify-content: space-between; flex-wrap: wrap; row-gap: 2px; }
+  body.corner .fc { order: -1; }
   body.corner .stats { justify-content: space-between; font-size: 17px; }
   body.corner .cmp, body.corner .rework { font-size: 15px; }
   /* The layout editor can make it narrower, and wide enough for one line under the graph. */
   body.corner .stats { flex-wrap: wrap; row-gap: 2px; }
   body.corner .wide .row { flex-direction: row; align-items: flex-end; }
-  body.corner .wide .topline { justify-content: flex-end; flex-direction: row; }
+  body.corner .wide .topline { justify-content: flex-end; flex-wrap: nowrap; }
+  body.corner .wide .fc { order: 0; }
   body.corner .wide .stats { justify-content: flex-end; gap: 2px 22px; }
 </style>
 </head>

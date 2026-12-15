@@ -68,8 +68,12 @@ internal sealed class LeaderboardFeed
     public event Action? StatusChanged;
     public Board? Current { get; private set; }
     /// <summary>A line for the window: how old the scores are, or why there are none.</summary>
-    public string Status => message ?? (Current == null ? "No scores read for this map yet." : Current.Scores.Length == 0 ? $"Nobody has a score here yet. {age(Current)}" : age(Current));
+    public string Status => message ?? (Current == null ? waiting : Current.Scores.Length == 0 ? $"Nobody has a score here yet. {age(Current)}" : age(Current));
     private volatile string? message;
+    private volatile bool mapKnown, pageOpen;
+    private string waiting => !mapKnown ? "Pick a map in osu! first."
+        : pageOpen ? "Scores load by themselves in a few seconds."
+        : "Scores load once this is open in OBS.";
 
     private readonly Dictionary<int, Board> boards = new();
     private int beatmapId;
@@ -85,6 +89,12 @@ internal sealed class LeaderboardFeed
     public void Step(GameState state, bool wanted)
     {
         var now = DateTime.UtcNow;
+        bool known = state.BeatmapId > 0;
+        if (known != mapKnown || wanted != pageOpen)
+        {
+            (mapKnown, pageOpen) = (known, wanted);
+            StatusChanged?.Invoke();
+        }
         if (state.BeatmapId != beatmapId)
         {
             beatmapId = state.BeatmapId;
@@ -147,7 +157,7 @@ internal sealed class LeaderboardFeed
         retryAt = error is MissingException ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(wait);
         say(error switch
         {
-            BusyException => $"The website is busy. Try again in {wait} seconds.",
+            BusyException => pageOpen && Current == null ? $"The website is busy. Trying again in {wait} seconds." : $"The website is busy. Click Refresh scores in {wait} seconds.",
             MissingException => "osu! has no leaderboard for this map.",
             _ => "Couldn't read scores from track.cyceph.xyz. Try again in a moment.",
         });
