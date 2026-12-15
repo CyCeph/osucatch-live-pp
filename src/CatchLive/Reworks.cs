@@ -24,8 +24,9 @@ public static class Reworks
 {
     public static readonly Rework[] All =
     [
+        new("pp-dev", "Next deploy", "Next deploy (confirmed changes so far)", "https://github.com/ppy/osu", "pp-dev"),
         new("trig0n-rework", "trig0n rework", "trig0n's catch rework", "https://github.com/vernonlim/osu", "autobalancer/trig0n-rework-dev"),
-        new("harmonic-weighting", "Harmonic weighting", "Harmonic weighting (confirmed, live ~January)", "https://github.com/trig0n03/osu", "harmonic-weighting"),
+        new("harmonic-weighting", "Harmonic weighting", "Harmonic weighting (part of the next deploy)", "https://github.com/trig0n03/osu", "harmonic-weighting"),
         new("edge-dash", "Edge dash", "trig0n's edge dash rework (unconfirmed)", "https://github.com/trig0n03/osu", "Edge-dash-rework"),
         new("visual-changes", "Visual changes", "trig0n's visual changes rework (unconfirmed)", "https://github.com/trig0n03/osu", "Visual-changes-rework"),
         new("pp-before-may2020", "Pre-May 2020", "osu!catch pp as it was before May 2020", "https://github.com/wulpine/osu", "pp-before-may2020", Historical: true),
