@@ -172,13 +172,13 @@ internal sealed class Server(Settings settings)
             static bool fineLook(Look l) => l is { BackgroundOpacity: null or (>= 0 and <= 100), Opacity: null or (>= 0 and <= 100), Font: null or { Length: <= 64 }, Outline: null or (>= 0 and <= 5) }
                 && new[] { l.Accent, l.Text, l.Number, l.Background, l.OutlineColor }.All(c => c == null || Regex.IsMatch(c, "^#[0-9a-fA-F]{6}$"));
             if (m.Layout != null && !(m.Layout.Keys.All(k => k is "player" or "board" or "card" or "combo" or "time" or "counter") && m.Layout.Values.All(fine))) return;
-            if (m.TimeStyle is not ("ring" or "bar") || m.CounterStyle is not ("pp" or "fc")) return;
+            if (m.TimeStyle is not ("ring" or "bar") || m.CounterStyle is not ("pp" or "fc") || m.Sort is not ("pp" or "score")) return;
             LayoutEdited?.Invoke(m);
         }
         catch (JsonException) { }
     }
 
-    public sealed record LayoutMessage(string? Type, Dictionary<string, Place>? Layout, bool ShowPlayer, bool ShowCombo, bool ShowTime, bool ShowCounter, string? TimeStyle, string? CounterStyle);
+    public sealed record LayoutMessage(string? Type, Dictionary<string, Place>? Layout, bool ShowPlayer, bool ShowCombo, bool ShowTime, bool ShowCounter, string? TimeStyle, string? CounterStyle, string? Sort);
 
     private void removeClient(WebSocket socket)
     {

@@ -65,7 +65,7 @@ On the **PP card** tab:
 - **Style**: click the picture you like, from the full card down to only the pp. **Custom** lets you choose each thing yourself.
 - **Size (%)** of the card.
 
-On the **Leaderboard** tab: sort by pp or score, and whether it fades out between plays.
+On the **Leaderboard** tab: whether it fades out between plays. **Edit layout** has the rest: what's on screen, where it goes, and whether the scores are sorted by pp or score.
 
 On the **Settings** tab, for both overlays:
 

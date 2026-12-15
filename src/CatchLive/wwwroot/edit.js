@@ -5,7 +5,7 @@
 const W = 1920, H = 1080, SIDE = 290, SNAP = 10;
 const parts = {
   player: { name: 'Player card', about: 'Picture, flag and ranks', el: () => $('player') },
-  board: { name: 'Leaderboard', about: "The map's top 100", el: () => $('board') },
+  board: { name: 'Leaderboard', about: "The map's top 100", el: () => $('board'), choice: ['sort', { pp: 'Sorted by pp', score: 'Sorted by score' }] },
   card: { name: 'PP card', about: 'Click what you want on it:', el: () => card.contentDocument?.getElementById('card'),
     pieces: { title: 'Title', graph: 'Graph', pp: 'PP', fc: 'If FC', stars: 'Stars', acc: 'Accuracy', misses: 'Misses', combo: 'Combo' } },
   counter: { name: 'PP counter', about: 'Only the pp, in a small box', el: () => $('counter'), choice: ['counterStyle', { pp: 'Only pp', fc: 'pp / if FC' }] },
@@ -86,7 +86,7 @@ for (const [text, x, y, w, h] of [['', 384, 0, 1152, H], ['Score', 1560, 4, 352,
 const bar = document.createElement('div');
 bar.id = 'bar';
 bar.innerHTML = '<h1>On screen</h1>' + Object.entries(parts).map(([id, p]) => `<div class="part"><label><input type="checkbox" data-part="${id}"><span>${p.name}</span><small>${p.about}</small></label><button data-style="${id}" aria-label="${p.name}: colours and font">Colours</button>`
-  + (p.choice ? `<select data-choice="${p.choice[0]}" aria-label="${p.name}: show as">${Object.entries(p.choice[1]).map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select>` : '') + (p.pieces ? `<div class="pieces" role="group" aria-label="On the ${p.name}">${Object.entries(p.pieces).map(([piece, name]) => `<button data-piece="${piece}">${name}</button>`).join('')}</div>` : '') + '</div>').join('')
+  + (p.choice ? `<select data-choice="${p.choice[0]}" aria-label="${p.name}: how">${Object.entries(p.choice[1]).map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select>` : '') + (p.pieces ? `<div class="pieces" role="group" aria-label="On the ${p.name}">${Object.entries(p.pieces).map(([piece, name]) => `<button data-piece="${piece}">${name}</button>`).join('')}</div>` : '') + '</div>').join('')
   + '<div class="actions"><button id="undo" disabled>Undo</button><button id="reset">Reset all</button><button id="backup">Save backup</button><button id="restore">Load backup</button></div><input type="file" id="file" accept=".json" hidden><p id="help" role="status"></p>';
 document.documentElement.append(bar);
 const HELP = 'Drag to move, a corner to scale, a side to stretch. Saved as you go.';
@@ -104,7 +104,7 @@ const standard = { player: { x: 12, y: 54, scale: 1, bottom: false }, board: { x
   get card() { const scale = (settings?.scalePercent ?? 100) / 100; return { x: Math.round(W - 12 - 328 * scale), y: 72, scale, bottom: true }; },
   combo: { x: 12, y: 838, scale: 1, bottom: false }, time: { x: 12, y: 898, scale: 1, bottom: false }, counter: { x: 12, y: 1012, scale: 1, bottom: false } };
 
-const showing = () => ({ showPlayer: toggles.player, showCombo: toggles.combo, showTime: toggles.time, showCounter: toggles.counter, timeStyle: toggles.timeStyle, counterStyle: toggles.counterStyle });
+const showing = () => ({ showPlayer: toggles.player, showCombo: toggles.combo, showTime: toggles.time, showCounter: toggles.counter, timeStyle: toggles.timeStyle, counterStyle: toggles.counterStyle, sort: toggles.sort });
 // The sides that stretch a part, besides the corners that scale it: only where there's something to fill the room with.
 const stretches = { player: 'x', board: 'xy', card: 'xy', combo: 'x', counter: 'x', get time() { return toggles.timeStyle === 'bar' ? 'x' : ''; } };
 
@@ -422,7 +422,7 @@ function readBackup(text) {
   }
   if (layout.board.height != null) layout.board.height = Math.max(3, Math.min(14, Math.round(layout.board.height)));
   return { layout, shown: { player: b.showPlayer !== false, combo: b.showCombo === true, time: b.showTime === true, counter: b.showCounter === true,
-    timeStyle: b.timeStyle === 'bar' ? 'bar' : 'ring', counterStyle: b.counterStyle === 'fc' ? 'fc' : 'pp' } };
+    timeStyle: b.timeStyle === 'bar' ? 'bar' : 'ring', counterStyle: b.counterStyle === 'fc' ? 'fc' : 'pp', sort: ['pp', 'score'].includes(b.sort) ? b.sort : toggles.sort } };
 }
 
 (function frame() {

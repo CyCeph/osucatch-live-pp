@@ -169,7 +169,7 @@ document.body.prepend(card);
 let map = null, board = { beatmapId: 0, scores: [] }, live = null;
 const rows = new Map(); // score id -> row
 let me = null, shownPp = 0, countedPp = 0, countedFc = 0;
-let toggles = { player: true, combo: false, time: false, counter: false, timeStyle: 'ring', counterStyle: 'pp' }; // what the layout editor's menu sets besides the layout
+let toggles = { player: true, combo: false, time: false, counter: false, timeStyle: 'ring', counterStyle: 'pp', sort: 'pp' }; // what the layout editor's menu sets besides the layout
 let sortSetting = 'pp', sortBy = 'pp', fade = true;
 const value = s => sortBy === 'score' ? s.score : s.pp ?? -1;
 
@@ -396,6 +396,8 @@ function subSize(font) {
 
 function applyLayout(next = places) {
   places = next;
+  sortSetting = toggles.sort;
+  updateSort();
   $('time').classList.toggle('bar', toggles.timeStyle === 'bar');
   $('counter').classList.toggle('fc', toggles.counterStyle === 'fc');
   for (const id of ['player', 'board', 'combo', 'time', 'counter']) {
@@ -423,10 +425,8 @@ function setSettings(st) {
   settings = st;
   const root = document.documentElement.style;
   root.setProperty('--accent', st.accent);
-  sortSetting = st.leaderboardSort;
-  if (!dragging?.()) { toggles = { player: st.showPlayer, combo: st.showCombo, time: st.showTime, counter: st.showCounter, timeStyle: st.timeStyle, counterStyle: st.counterStyle }; applyLayout(st.layout); }
+  if (!dragging?.()) { toggles = { player: st.showPlayer, combo: st.showCombo, time: st.showTime, counter: st.showCounter, timeStyle: st.timeStyle, counterStyle: st.counterStyle, sort: st.leaderboardSort }; applyLayout(st.layout); }
   document.body.style.fontFamily = fontStack(st.font);
-  updateSort();
   results.settings(st);
   if (st.leaderboardFade !== fade) { fade = st.leaderboardFade; layout(false); showPlayer(); showExtras(); }
   document.body.classList.toggle('track', st.theme === 'track');

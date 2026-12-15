@@ -38,7 +38,7 @@ Copy its URL from the app's **Leaderboard** tab (`http://localhost:24051/leaderb
 - **Edit layout** (Leaderboard tab) opens an editor in your browser. Its menu has everything you can have on screen: the player card, leaderboard and pp card, plus a small pp counter (only pp, or pp / if FC), a combo counter and the time in the map (as a ring or a bar), which are off until you tick them. On the pp card you can switch each piece on or off, like the graph, misses or combo. Drag them where you want, stretch or scale them, and give each its own colours, opacity, font and text outline. It saves as you go, and OBS follows along. **Save backup** keeps the layout in a small file you can load again or share. Still one source in OBS.
 - **Results screen** (off until you tick it, Leaderboard tab): after a play, a full-screen page over osu!'s own results plays your pp back as it grew, shows where you missed, ends on your grade, and places the play among your top plays. **Preview** shows it on the selected map.
 - **Font:** any font installed on your PC, under **Settings**. It applies to both overlays.
-- **Sort by** pp or score.
+- **Sorted by** pp or score, picked in Edit layout.
 - **Replays work too**: the climbing row gets the replay player's name and avatar.
 - **Player card:** picture, name, world rank, flag and country rank of whoever is playing, at the top left, just under osu!'s default health bar. Ranks can be up to an hour old. Turn it off in Edit layout if it covers something in your skin.
 - **Already on the leaderboard?** Your old score stays as a dimmed "your best" row.

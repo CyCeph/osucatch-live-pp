@@ -146,19 +146,6 @@ internal sealed class MainWindow : Form
         layoutRow.Controls.Add(label("Choose what's on screen, move it and style it."));
         page.Controls.Add(layoutRow);
 
-        var sortRow = row();
-        sortRow.Margin = new Padding(0, 6, 0, 0);
-        sortRow.Controls.Add(label("Sort by"));
-        var sort = list("Sort by", 90, "pp", "score");
-        sort.SelectedIndex = settings.LeaderboardSort == "score" ? 1 : 0;
-        sort.SelectedIndexChanged += (_, _) => { settings.LeaderboardSort = (string)sort.SelectedItem!; changed(); };
-        sort.Margin = new Padding(0, 3, 10, 3);
-        sortRow.Controls.Add(sort);
-        var real = label("Rows always show osu!'s real pp.");
-        real.ForeColor = muted;
-        sortRow.Controls.Add(real);
-        page.Controls.Add(sortRow);
-
         var fade = check("Fade out between plays", () => settings.LeaderboardFade, v => settings.LeaderboardFade = v);
         fade.Margin = new Padding(0, 4, 0, 3);
         page.Controls.Add(fade);
@@ -173,7 +160,7 @@ internal sealed class MainWindow : Form
         {
             settings.Layout = m.Layout;
             (settings.ShowPlayer, settings.ShowCombo, settings.ShowTime, settings.ShowCounter) = (m.ShowPlayer, m.ShowCombo, m.ShowTime, m.ShowCounter);
-            (settings.TimeStyle, settings.CounterStyle) = (m.TimeStyle!, m.CounterStyle!);
+            (settings.TimeStyle, settings.CounterStyle, settings.LeaderboardSort) = (m.TimeStyle!, m.CounterStyle!, m.Sort!);
             changed();
         });
 
