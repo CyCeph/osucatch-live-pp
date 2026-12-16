@@ -36,9 +36,9 @@ internal sealed class MainWindow : Form
         AutoScaleMode = AutoScaleMode.Dpi;
 
         root.Location = new Point(16, 14);
+        root.Controls.Add(buildUpdateRow());
         root.Controls.Add(statusRow());
         root.Controls.Add(problem);
-        root.Controls.Add(buildUpdateRow());
         root.Controls.Add(buildSetup());
         root.Controls.Add(buildPpMode());
 
@@ -61,7 +61,12 @@ internal sealed class MainWindow : Form
         server.Leaderboard.StatusChanged += () => ui(refreshScores);
         // Keeps "Updated 1 min ago" true while the window is open.
         var clock = new System.Windows.Forms.Timer { Interval = 5000, Enabled = true };
-        clock.Tick += (_, _) => refreshScores();
+        clock.Tick += async (_, _) =>
+        {
+            refreshScores();
+            // Many leave the app open for days, so it doesn't only look for a new version at the start.
+            if (DateTime.UtcNow - lastCheck > TimeSpan.FromMinutes(30)) await checkForUpdate();
+        };
         DpiChanged += (_, _) => BeginInvoke(refreshStatus);
         Shown += async (_, _) =>
         {
@@ -219,6 +224,12 @@ internal sealed class MainWindow : Form
         addRow(look, "Accent colour", swatch);
         addRow(look, "Background opacity (%)", opacity);
         page.Controls.Add(look);
+
+        page.Controls.Add(heading("Version"));
+        var version = row();
+        version.Controls.Add(button("Check for updates", async () => await checkForUpdate()));
+        version.Controls.Add(versionNote);
+        page.Controls.Add(version);
 
         page.Controls.Add(heading("Advanced"));
         var port = row();
@@ -395,30 +406,50 @@ internal sealed class MainWindow : Form
 
     // ---- Updates
 
-    private readonly TableLayoutPanel updateRow = new() { ColumnCount = 2, RowCount = 1, AutoSize = true, Visible = false, Margin = new Padding(0, 10, 0, 0), Padding = new Padding(10, 6, 6, 6), BackColor = field, MinimumSize = new Size(ContentWidth, 0), MaximumSize = new Size(ContentWidth, 0) };
-    private readonly Label updateLabel = new BoldLabel { AutoSize = true, Anchor = AnchorStyles.Left, Margin = Padding.Empty };
-    private readonly Button updateButton = button("Update", () => { });
+    private readonly TableLayoutPanel updateRow = new() { ColumnCount = 2, RowCount = 1, AutoSize = true, Visible = false, Margin = new Padding(0, 0, 0, 12), Padding = new Padding(12, 8, 8, 8), MinimumSize = new Size(ContentWidth, 0), MaximumSize = new Size(ContentWidth, 0) };
+    private readonly Label updateLabel = new BoldLabel { AutoSize = true, Margin = Padding.Empty };
+    private readonly Label updateNote = new() { AutoSize = true, MaximumSize = new Size(270, 0), Margin = new Padding(0, 2, 0, 0), UseMnemonic = false };
+    private readonly Button updateButton = button("Update now", () => { });
+    private readonly Label versionNote = label($"You have v{Reworks.AppVersion}.");
 
     private Control buildUpdateRow()
     {
         updateRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         updateRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        updateRow.Controls.Add(updateLabel);
+        var words = column();
+        words.Anchor = AnchorStyles.Left;
+        words.Controls.Add(updateLabel);
+        words.Controls.Add(updateNote);
+        updateRow.Controls.Add(words);
         updateRow.Controls.Add(updateButton);
         updateButton.Margin = Padding.Empty;
+        updateButton.Anchor = AnchorStyles.Right;
         updateButton.Click += async (_, _) => await installUpdate();
         return updateRow;
     }
 
     private UpdateInfo? update;
+    private DateTime lastCheck;
+    private bool installing;
 
     private async Task checkForUpdate()
     {
-        update = await Updater.Check();
-        if (update == null) return;
-        updateLabel.Text = $"Update available: v{update.Version}";
+        lastCheck = DateTime.UtcNow;
+        UpdateInfo? found;
+        try { found = await Updater.Check(); }
+        catch
+        {
+            versionNote.Text = "Couldn't reach GitHub. Try again later.";
+            return;
+        }
+        if (installing || IsDisposed) return;
+        versionNote.Text = found == null ? $"v{Reworks.AppVersion} is the newest version." : $"You have v{Reworks.AppVersion}. v{found.Version} is out.";
+        if (found == null || found == update) return;
+        update = found;
+        updateLabel.Text = $"New version: v{update.Version}";
         // A build run from source can't replace itself: point to the download instead.
-        updateButton.Text = Updater.CanSelfUpdate ? $"Update ({update.Size / 1048576.0:F0} MB)" : "Open download page";
+        updateNote.Text = Updater.CanSelfUpdate ? $"Downloads {update.Size / 1048576.0:F0} MB, then the app restarts." : "Get it from the download page.";
+        updateButton.Text = Updater.CanSelfUpdate ? "Update now" : "Open download page";
         updateRow.Visible = true;
         fit();
     }
@@ -431,7 +462,9 @@ internal sealed class MainWindow : Form
             Process.Start(new ProcessStartInfo("https://github.com/CyCeph/osucatch-live-pp/releases/latest") { UseShellExecute = true });
             return;
         }
-        updateButton.Enabled = false;
+        installing = true;
+        updateButton.Visible = false;
+        updateNote.Text = "The app restarts when it's done.";
         try
         {
             await Updater.Install(update, new Progress<int>(p => updateLabel.Text = $"Downloading v{update.Version}... {p}%"));
@@ -439,8 +472,12 @@ internal sealed class MainWindow : Form
         }
         catch (Exception e)
         {
-            updateLabel.Text = $"Update failed: {e.Message}";
-            updateButton.Enabled = true;
+            installing = false;
+            updateLabel.Text = "The update didn't work";
+            updateNote.Text = e.Message;
+            updateButton.Text = "Try again";
+            updateButton.Visible = true;
+            fit();
         }
     }
 
@@ -638,12 +675,14 @@ internal sealed class MainWindow : Form
 
     private static void open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
-    /// <summary>The overlay's accent colour marks what's chosen here too, and fills the Copy and Update buttons.</summary>
+    /// <summary>The overlay's accent colour marks what's chosen here too, and fills the Copy button and the new version bar.</summary>
     private void paintAccent()
     {
         var accent = ColorTranslator.FromHtml(settings.Accent);
         foreach (var (tab, _) in tabs) { tab.Accent = readable(accent); tab.Invalidate(); }
-        paintButton(updateButton, accent);
+        updateRow.BackColor = accent;
+        updateLabel.ForeColor = updateNote.ForeColor = onTop(accent);
+        paintButton(updateButton, onTop(accent) == Color.Black ? back : Color.White);
         paintCopy();
         foreach (var c in checks) c.Invalidate();
         foreach (var t in tiles) t.Invalidate();

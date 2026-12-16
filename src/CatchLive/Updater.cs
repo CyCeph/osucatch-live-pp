@@ -18,24 +18,20 @@ public static class Updater
     /// <summary>Only the published single-file exe can replace itself; a build run from source can't.</summary>
     public static bool CanSelfUpdate => string.IsNullOrEmpty(Assembly.GetExecutingAssembly().Location) && Environment.ProcessPath != null;
 
-    /// <summary>The newer release, or null when this is the latest (or GitHub can't be reached).</summary>
+    /// <summary>The newer release, or null when this is the latest. Throws when GitHub can't be reached.</summary>
     public static async Task<UpdateInfo?> Check()
     {
-        try
-        {
-            // "latest" skips pre-releases, so the rework-calculators release never counts.
-            using var doc = JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/CyCeph/osucatch-live-pp/releases/latest"));
-            string tag = doc.RootElement.GetProperty("tag_name").GetString()!.TrimStart('v');
-            if (!Version.TryParse(tag, out var latest) || !Version.TryParse(Reworks.AppVersion, out var current) || latest <= current) return null;
+        // "latest" skips pre-releases, so the rework-calculators release never counts.
+        using var doc = JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/CyCeph/osucatch-live-pp/releases/latest"));
+        string tag = doc.RootElement.GetProperty("tag_name").GetString()!.TrimStart('v');
+        if (!Version.TryParse(tag, out var latest) || !Version.TryParse(Reworks.AppVersion, out var current) || latest <= current) return null;
 
-            foreach (var asset in doc.RootElement.GetProperty("assets").EnumerateArray())
-            {
-                if (asset.GetProperty("name").GetString() == "osucatch-live-pp.zip")
-                    return new UpdateInfo(tag, asset.GetProperty("browser_download_url").GetString()!, asset.GetProperty("size").GetInt64());
-            }
-            return null;
+        foreach (var asset in doc.RootElement.GetProperty("assets").EnumerateArray())
+        {
+            if (asset.GetProperty("name").GetString() == "osucatch-live-pp.zip")
+                return new UpdateInfo(tag, asset.GetProperty("browser_download_url").GetString()!, asset.GetProperty("size").GetInt64());
         }
-        catch { return null; }
+        return null;
     }
 
     /// <summary>Downloads the update, puts it in place of the running exe and starts it. The caller then exits.</summary>

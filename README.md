@@ -94,7 +94,7 @@ Tick **Compare with live pp** to show live pp under the rework's, with the diffe
 
 ## Updates
 
-When a new version is out, the app window shows **Update available**. One click downloads it and restarts the app. Nothing updates on its own. (Versions before v0.4.0 need one manual download.)
+When a new version is out, a coloured bar appears at the top of the app window, also while the app is already running (it looks every 30 minutes, or when you click **Check for updates** in Settings). Click **Update now** and the app downloads it and restarts. Nothing updates on its own. (Versions before v0.4.0 need one manual download.)
 
 ## Questions
 
