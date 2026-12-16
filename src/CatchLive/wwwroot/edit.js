@@ -70,6 +70,9 @@ style.textContent = `
   #panel select { font: inherit; color: inherit; background: #2b2e39; border: 1px solid #4a4e5c; border-radius: 6px; padding: 4px; }
   #panel button { font: inherit; color: inherit; background: #2b2e39; border: 1px solid #4a4e5c; border-radius: 6px; height: 28px; min-width: 28px; cursor: pointer; }
   #panel button:hover { background: #383c49; }
+  #panel .aligns { grid-column: 2 / -1; display: flex; gap: 4px; }
+  #panel .aligns button { flex: 1; padding: 0 4px; font-size: 13px; }
+  #panel .aligns [aria-pressed=true] { background: #383c49; border-color: var(--accent); }
   #panel .all { width: 100%; margin-top: 10px; }
   #panel :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .snap { position: absolute; background: var(--accent); z-index: 4; opacity: 0.7; }
@@ -87,7 +90,7 @@ for (const [text, x, y, w, h] of [['', 384, 0, 1152, H], ['Score', 1560, 4, 352,
 
 const bar = document.createElement('div');
 bar.id = 'bar';
-bar.innerHTML = '<h1>On screen</h1>' + Object.entries(parts).map(([id, p]) => `<div class="part"><label><input type="checkbox" data-part="${id}"><span>${p.name}</span><small>${p.about}</small></label><button data-style="${id}" aria-label="${p.name}: colours and font">Colours</button>`
+bar.innerHTML = '<h1>On screen</h1>' + Object.entries(parts).map(([id, p]) => `<div class="part"><label><input type="checkbox" data-part="${id}"><span>${p.name}</span><small>${p.about}</small></label><button data-style="${id}" aria-label="${p.name}: colours, font and alignment">Style</button>`
   + (p.choice ? `<select data-choice="${p.choice[0]}" aria-label="${p.name}: how">${Object.entries(p.choice[1]).map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select>` : '') + (p.pieces ? `<div class="pieces" role="group" aria-label="On the ${p.name}">${Object.entries(p.pieces).map(([piece, name]) => `<button data-piece="${piece}">${name}</button>`).join('')}</div>` : '') + '</div>').join('')
   + '<div class="actions"><button id="undo" disabled>Undo</button><button id="reset">Reset all</button><button id="backup">Save backup</button><button id="restore">Load backup</button></div><input type="file" id="file" accept=".json" hidden><p id="help" role="status"></p>';
 document.documentElement.append(bar);
@@ -174,7 +177,7 @@ for (const [id, p] of Object.entries(parts)) {
   addEventListener('pointercancel', drop);
   f.onkeydown = e => {
     const step = e.shiftKey ? 10 : 1, box = size(id), scale = current()[id].scale;
-    if (e.key === 'Enter') { e.preventDefault(); openPanel(id); panel.querySelector('input').focus(); return; }
+    if (e.key === 'Enter') { e.preventDefault(); openPanel(id); panel.querySelector('input, [data-align]').focus(); return; }
     const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!by && !'+-='.includes(e.key)) return;
     e.preventDefault();
@@ -287,7 +290,7 @@ bar.addEventListener('click', e => {
   if (!id) return;
   if (open === id) return closePanel();
   openPanel(id);
-  panel.querySelector('input').focus();
+  panel.querySelector('input, [data-align]').focus();
 });
 
 // The style panel: a part's own colours, opacity and font. Whatever isn't set follows the app's settings.
@@ -299,7 +302,9 @@ document.documentElement.append(panel);
 let fonts = [];
 fetch('/fonts.json').then(r => r.json()).then(list => { fonts = list; });
 const look = id => places?.[id]?.look ?? {};
+const aligns = ['player', 'counter', 'score', 'combo', 'info']; // the parts with loose text in a box
 const sets = [
+  ['align', 'Align text', 'align', () => 'left'],
   ['accent', 'Accent colour', 'color', () => settings.accent],
   ['number', 'PP number', 'color', id => look(id).text ?? themeLook(settings).text],
   ['text', 'Text', 'color', () => themeLook(settings).text],
@@ -315,7 +320,7 @@ function openPanel(id) {
   open = id;
   panel.setAttribute('aria-label', `${parts[id].name} style`);
   panel.innerHTML = `<header>${parts[id].name}<button data-close aria-label="Close">&#10005;</button></header><p>What you don't change here follows the app's Settings tab.</p>`
-    + sets.filter(([key]) => id === 'board' || id === 'card' || key !== 'accent' && (key !== 'number' || id === 'counter')).map(([key, name, type, , range]) => `<div class="set"><label for="s-${key}">${name}</label>`
+    + sets.filter(([key]) => key === 'align' ? aligns.includes(id) : id === 'board' || id === 'card' || key !== 'accent' && (key !== 'number' || id === 'counter')).map(([key, name, type, , range]) => type === 'align' ? `<div class="set"><span>${name}</span><div class="aligns" role="group" aria-label="${name}">${['Left', 'Center', 'Right'].map(a => `<button data-align="${a.toLowerCase()}">${a}</button>`).join('')}</div></div>` : `<div class="set"><label for="s-${key}">${name}</label>`
       + (type === 'font' ? `<select id="s-${key}" data-key="${key}"></select>` : `<input id="s-${key}" data-key="${key}" type="${type}"${type === 'range' ? ` min="${range.min}" max="${range.max}" step="${range.step}"` : ''}>`)
       + `<button data-clear="${key}" title="Back to the app's setting" aria-label="${name}: back to the app's setting">&#8634;</button></div>`).join('')
     + '<button class="all" data-clear="">Clear this style</button>';
@@ -336,6 +341,7 @@ function closePanel() {
 // The panel follows the layout, also after Undo. It sits beside its part, on the side with more room.
 function showStyle() {
   if (!settings) return;
+  for (const b of panel.querySelectorAll('[data-align]')) b.setAttribute('aria-pressed', b.dataset.align === (look(open).align ?? 'left'));
   for (const [key, name, , fallback, range] of sets) {
     const input = panel.querySelector(`[data-key=${key}]`);
     if (!input) continue;
@@ -368,7 +374,8 @@ panel.onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.close != null) return closePanel();
-  setStyle(b.dataset.clear ? { [b.dataset.clear]: null } : null);
+  if (b.dataset.align) setStyle({ align: b.dataset.align === 'left' ? null : b.dataset.align });
+  else setStyle(b.dataset.clear ? { [b.dataset.clear]: null } : null);
   finishStyle();
 };
 document.body.addEventListener('pointerdown', e => { if (!e.target.closest('.frame')) closePanel(); });
@@ -414,6 +421,7 @@ function readBackup(text) {
     for (const key of ['accent', 'text', 'number', 'background', 'outlineColor']) if (l[key] != null) { if (!/^#[0-9a-f]{6}$/i.test(l[key])) throw 0; own[key] = l[key]; }
     for (const key of ['backgroundOpacity', 'opacity']) if (l[key] != null) own[key] = Math.round(number(l[key], 0, 100));
     if (l.outline != null) own.outline = Math.round(number(l.outline, 0, 5));
+    if (['center', 'right'].includes(l.align)) own.align = l.align;
     if (l.font != null) { if (typeof l.font !== 'string' || l.font.length > 64) throw 0; own.font = l.font; }
     layout[id] = { x: number(p.x, 0, W), y: number(p.y, 0, H), scale: number(p.scale, 0.1, 5), bottom: p.bottom === true, show: p.show !== false,
       width: number(p.width, 100, 5000, null), height: number(p.height, 0, 3000, null), look: Object.keys(own).length ? own : null };

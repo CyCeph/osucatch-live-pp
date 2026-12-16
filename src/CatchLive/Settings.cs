@@ -10,10 +10,10 @@ namespace CatchLive;
 /// </summary>
 public sealed record Place(double X, double Y, double Scale, bool Bottom, bool Show, double? Width = null, double? Height = null, Look? Look = null, string[]? Hide = null);
 
-/// <summary>A part's own colours (#rrggbb), opacities (percent), font and text outline (pixels). Null follows the settings for both overlays.</summary>
+/// <summary>A part's own colours (#rrggbb), opacities (percent), font, text outline (pixels) and text alignment ("center" or "right", null is left). Null follows the settings for both overlays.</summary>
 public sealed record Look(string? Accent = null, string? Text = null, string? Number = null, string? Background = null,
     int? BackgroundOpacity = null, int? Opacity = null, string? Font = null,
-    int? Outline = null, string? OutlineColor = null);
+    int? Outline = null, string? OutlineColor = null, string? Align = null);
 
 /// <summary>Overlay settings, saved in %APPDATA%\osucatch-live-pp\settings.json and pushed to every open overlay when changed.</summary>
 public sealed class Settings

@@ -33,6 +33,7 @@ function dress(el, look, st) {
   set('--good', light && '#14783a');
   set('--opacity', look.opacity != null && String(look.opacity / 100));
   el.style.color = look.text ?? '';
+  el.dataset.align = look.align ?? 'left';
   el.style.fontFamily = fontStack(look.font);
   // Around the text, for parts without a background. The time's ring and bar aren't text, so they get it as a filter.
   const wide = look.outline ?? 0, colour = look.outlineColor ?? '#000000';

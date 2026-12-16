@@ -182,7 +182,7 @@ internal sealed class Server(Settings settings)
             if (JsonSerializer.Deserialize<LayoutMessage>(message, json) is not { Type: "layout" } m) return;
             static bool fine(Place p) => p is { X: >= 0 and <= 1920, Y: >= 0 and <= 1080, Scale: >= 0.1 and <= 5, Width: null or (>= 100 and <= 5000), Height: null or (>= 0 and <= 3000) } && (p.Look == null || fineLook(p.Look))
                 && (p.Hide == null || p.Hide.Length <= 8 && p.Hide.All(h => h is "title" or "graph" or "pp" or "fc" or "stars" or "acc" or "misses" or "combo"));
-            static bool fineLook(Look l) => l is { BackgroundOpacity: null or (>= 0 and <= 100), Opacity: null or (>= 0 and <= 100), Font: null or { Length: <= 64 }, Outline: null or (>= 0 and <= 5) }
+            static bool fineLook(Look l) => l is { BackgroundOpacity: null or (>= 0 and <= 100), Opacity: null or (>= 0 and <= 100), Font: null or { Length: <= 64 }, Outline: null or (>= 0 and <= 5), Align: null or "center" or "right" }
                 && new[] { l.Accent, l.Text, l.Number, l.Background, l.OutlineColor }.All(c => c == null || Regex.IsMatch(c, "^#[0-9a-fA-F]{6}$"));
             if (m.Layout != null && !(m.Layout.Keys.All(k => k is "player" or "board" or "card" or "combo" or "time" or "counter" or "score" or "info") && m.Layout.Values.All(fine))) return;
             if (m.TimeStyle is not ("ring" or "bar") || m.CounterStyle is not ("pp" or "fc") || m.Sort is not ("pp" or "score")) return;

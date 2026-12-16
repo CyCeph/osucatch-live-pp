@@ -79,6 +79,15 @@
   #ranks > div { display: flex; align-items: center; gap: 6px; }
   #ranks svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.6; }
   #flag { height: 20px; }
+  /* Text alignment, from the layout editor. The player's picture stays beside the text. */
+  .extra[data-align=center] { text-align: center; }
+  .extra[data-align=right] { text-align: right; }
+  #combo[data-align=center], #info[data-align=center] > div { justify-content: center; }
+  #combo[data-align=right], #info[data-align=right] > div { justify-content: flex-end; }
+  #player[data-align=center] { grid-template-columns: 56px minmax(0, auto); justify-content: center; }
+  #player[data-align=right] { grid-template-columns: minmax(0, 1fr) 56px; padding: 0 8px 0 14px; text-align: right; }
+  #player[data-align=right] .pic { order: 1; }
+  #player[data-align=right] #ranks { justify-content: flex-end; }
   .off { display: none !important; }
   #caption, #outside { color: #f4f5f7; font-size: 15px; font-weight: 600; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
   #caption { margin: 0 0 8px 6px; width: max-content; white-space: nowrap; line-height: 20px; }
