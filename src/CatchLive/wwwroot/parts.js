@@ -1,4 +1,5 @@
 // What the layout editor changes about a part: used by both overlay pages.
+// OBS 30 and older have a browser from 2022 (Chromium 103), so the overlay pages do without color-mix(), :has() and unprefixed masks.
 
 // Puts a part where the layout editor left it; without a place it stays where the stylesheet has it.
 function place(el, p) {
@@ -17,8 +18,9 @@ function dress(el, look, st) {
   const set = (name, value) => value ? el.style.setProperty(name, value) : el.style.removeProperty(name);
   set('--accent', look.accent);
   set('--accent-dim', look.accent && rgba(look.accent, 22));
+  set('--accent-row', look.accent && rgba(look.accent, 28));
   set('--text', look.text);
-  set('--muted', look.text && `color-mix(in srgb, ${look.text} 65%, transparent)`);
+  set('--muted', look.text && rgba(look.text, 65));
   set('--future', look.text && rgba(look.text, 16));
   set('--number', look.number);
   set('--own-row', look.background && rgba(look.background, 94));

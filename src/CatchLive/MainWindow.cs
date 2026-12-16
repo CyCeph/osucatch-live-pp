@@ -159,7 +159,7 @@ internal sealed class MainWindow : Form
         server.LayoutEdited += m => ui(() =>
         {
             settings.Layout = m.Layout;
-            (settings.ShowPlayer, settings.ShowCombo, settings.ShowTime, settings.ShowCounter) = (m.ShowPlayer, m.ShowCombo, m.ShowTime, m.ShowCounter);
+            (settings.ShowPlayer, settings.ShowCombo, settings.ShowTime, settings.ShowCounter, settings.ShowScore, settings.ShowInfo) = (m.ShowPlayer, m.ShowCombo, m.ShowTime, m.ShowCounter, m.ShowScore, m.ShowInfo);
             (settings.TimeStyle, settings.CounterStyle, settings.LeaderboardSort) = (m.TimeStyle!, m.CounterStyle!, m.Sort!);
             changed();
         });

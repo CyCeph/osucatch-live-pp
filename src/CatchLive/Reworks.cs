@@ -114,6 +114,8 @@ public sealed class ReworkCalculator
     public const string EntryDll = "osucatch-live-pp-rework.dll";
 
     public Rework Rework { get; }
+    /// <summary>This build's own copy of <see cref="MapPp"/>.</summary>
+    internal Type MapType { get; }
     private readonly MethodInfo create, info, update;
 
     public ReworkCalculator(Rework rework, string folder)
@@ -121,6 +123,7 @@ public sealed class ReworkCalculator
         Rework = rework;
         var context = new FolderLoadContext(folder);
         var entry = context.LoadFromAssemblyPath(Path.Combine(folder, EntryDll)).GetType("CatchLive.ReworkEntry", true)!;
+        MapType = entry.Assembly.GetType("CatchLive.MapPp", true)!;
         create = entry.GetMethod("Create")!;
         info = entry.GetMethod("Info")!;
         update = entry.GetMethod("Update")!;

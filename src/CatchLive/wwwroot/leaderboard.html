@@ -16,6 +16,7 @@
     --text: #f4f5f7;
     --muted: #b4b9c4;
     --accent: #7fd4ff;
+    --accent-row: rgba(127, 212, 255, 0.28);
     --miss: #ff8793;
   }
   * { box-sizing: border-box; margin: 0; }
@@ -41,17 +42,30 @@
   /* Pp that osu! doesn't give is always labelled. */
   #counterLabel { font-size: 13px; line-height: 16px; margin: -6px -5px 0; padding: 0 5px 6px; overflow: hidden; text-overflow: ellipsis; }
   #counterLabel:empty { display: none; }
+  #score { left: 1580px; top: 12px; width: 328px; padding: 0 14px; line-height: 50px; font-size: 32px; font-weight: 700; white-space: nowrap; }
+  /* As high as the time ring, to go beside it. */
+  #info { left: 1580px; top: 132px; width: 328px; height: 110px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; font-weight: 600; white-space: nowrap; }
+  #info div { min-width: 0; }
+  #info span { overflow: hidden; text-overflow: ellipsis; }
+  #infoTitle { font-size: 23px; line-height: 30px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; margin: 0 -5px; padding: 0 5px; }
+  #infoBy { display: flex; gap: 8px; font-size: 16px; line-height: 22px; color: var(--muted); margin: 0 -5px; padding: 0 5px; }
+  #infoMapper { flex: none; max-width: 65%; }
+  #infoLast { display: flex; align-items: center; gap: 10px; }
+  #infoDiff { border: 1.5px solid var(--muted); border-radius: 6px; padding: 0 8px; font-size: 15px; line-height: 21px; }
+  #info .mods { flex: none; margin: 0; height: 22px; }
+  #info .mod, #info .mod:not(:only-child) { height: 22px; width: 31px; font-size: 12px; }
   #time { top: 898px; width: 110px; height: 110px; padding: 8px; }
   #time:not(.bar) { width: 110px !important; } /* whatever the bar was stretched to */
   #time.bar { width: 328px; height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; }
   #time:not(.bar) > :not(svg), #time.bar > svg { display: none; }
-  #timeTrack { flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 25%, transparent); }
-  #timeFill { height: 100%; border-radius: 4px; background: var(--text); }
+  #timeTrack { flex: 1; height: 8px; border-radius: 4px; overflow: hidden; position: relative; }
+  #timeTrack::before { content: ""; position: absolute; inset: 0; background: var(--text); opacity: 0.25; }
+  #timeFill { position: relative; height: 100%; border-radius: 4px; background: var(--text); }
   #timeEnd { color: var(--muted); }
   #time svg { display: block; width: 100%; height: 100%; }
   #time svg, #timeTrack { filter: var(--outline, none); }
-  #time circle { fill: none; stroke: color-mix(in srgb, var(--text) 25%, transparent); stroke-width: 4; }
-  #time #timeDone { stroke: var(--text); transform: rotate(-90deg); transform-origin: center; }
+  #time circle { fill: none; stroke: var(--text); stroke-opacity: 0.25; stroke-width: 4; }
+  #time #timeDone { stroke-opacity: 1; transform: rotate(-90deg); transform-origin: center; }
   #time text { fill: var(--text); font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
   /* Who's playing. Between osu!'s default health bar, which ends 48px down, and its replay text, which starts at 132. */
   #player {
@@ -67,7 +81,7 @@
   #flag { height: 20px; }
   .off { display: none !important; }
   #caption, #outside { color: #f4f5f7; font-size: 15px; font-weight: 600; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
-  #caption { margin: 0 0 8px 6px; }
+  #caption { margin: 0 0 8px 6px; width: max-content; white-space: nowrap; line-height: 20px; }
   #outside { width: 100%; }
   #rows { position: relative; overflow: hidden; }
   #outside { position: absolute; left: 0; text-align: center; opacity: 0; transition: opacity 0.2s; }
@@ -90,7 +104,7 @@
   .mod:not(:only-child) { height: 14px; width: 20px; }
   .mod.easier { background: #b2ff66; }
   .mod.other { background: #c9ced8; }
-  .mod i { width: 100%; height: 100%; background: #222; mask-size: 100% 100%; }
+  .mod i { width: 100%; height: 100%; background: #222; -webkit-mask-size: 100% 100%; }
   .rank { text-align: center; font-size: 20px; font-weight: 700; color: var(--muted); }
   .avatar { position: relative; width: 52px; height: 52px; }
   .pic { width: 52px; height: 52px; border-radius: 9px; background: #2a2d36 center / cover; display: grid; place-items: center; font-size: 24px; font-weight: 700; color: #b4b9c4; }
@@ -112,7 +126,7 @@
   .pp small { font-size: 14px; font-weight: 600; color: var(--muted); }
   .sub { font-size: var(--sub, 15px); font-weight: 600; color: var(--muted); gap: 6px; }
   .miss { color: var(--miss); }
-  .me { z-index: 2; background: color-mix(in srgb, var(--accent) 28%, var(--own-row, rgba(14, 15, 20, 0.94))); box-shadow: inset 5px 0 0 var(--accent); }
+  .me { z-index: 2; background: linear-gradient(var(--accent-row), var(--accent-row)) var(--own-row, rgba(14, 15, 20, 0.94)); box-shadow: inset 5px 0 0 var(--accent); }
   .me .rank, .me .sub, .me .pp small { color: var(--text); }
   .me .mods { margin-left: 5px; } /* clear of the marker bar */
   .me .miss { color: var(--my-miss, #ffb0b8); }
@@ -139,6 +153,8 @@
 </div>
 <div id="combo" class="extra"><b id="comboNow">0</b>/<span id="comboMap">0</span>&nbsp;Combo<span id="comboBest"></span></div>
 <div id="counter" class="extra"><div><b id="counterPp">0</b><small>pp</small><span id="counterFc">/<span id="counterFcPp">0</span>pp</span></div><div id="counterLabel"></div></div>
+<div id="score" class="extra">0</div>
+<div id="info" class="extra"><div id="infoTitle"></div><div id="infoBy"><span id="infoArtist"></span><span id="infoMapper"></span></div><div id="infoLast"><span id="infoDiff"></span><div class="mods"></div></div></div>
 <div id="time" class="extra"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30"/><circle id="timeDone" cx="32" cy="32" r="30" pathLength="100" stroke-dasharray="0 100"/><text id="timeText" x="32" y="32">00:00</text></svg>
   <span id="timeNow">00:00</span><div id="timeTrack"><div id="timeFill"></div></div><span id="timeEnd">00:00</span></div>
 <script>
@@ -168,8 +184,9 @@ document.body.prepend(card);
 
 let map = null, board = { beatmapId: 0, scores: [] }, live = null;
 const rows = new Map(); // score id -> row
-let me = null, shownPp = 0, countedPp = 0, countedFc = 0;
-let toggles = { player: true, combo: false, time: false, counter: false, timeStyle: 'ring', counterStyle: 'pp', sort: 'pp' }; // what the layout editor's menu sets besides the layout
+let standing = { list: [], mine: 0 }; // the rows in order, and where this play is
+let me = null, shownPp = 0, countedPp = 0, countedFc = 0, countedScore = 0;
+let toggles = { player: true, combo: false, time: false, counter: false, score: false, info: false, timeStyle: 'ring', counterStyle: 'pp', sort: 'pp' }; // what the layout editor's menu sets besides the layout
 let sortSetting = 'pp', sortBy = 'pp', fade = true;
 const value = s => sortBy === 'score' ? s.score : s.pp ?? -1;
 
@@ -218,7 +235,7 @@ function showMods(row, mods) {
     el.className = `mod ${m === 'EZ' || m === 'HT' ? 'easier' : modIcons[m] ? '' : 'other'}`;
     if (modIcons[m]) {
       const glyph = document.createElement('i');
-      glyph.style.maskImage = `url(/mods/${modIcons[m]}.png)`;
+      glyph.style.webkitMaskImage = `url(/mods/${modIcons[m]}.png)`;
       el.append(glyph);
     } else el.textContent = m;
     return el;
@@ -254,6 +271,15 @@ function liveGrade(l) {
   return l.silver && (g === 'X' || g === 'S') ? g + 'H' : g;
 }
 
+// Smaller text when it would be wider than there's room for: a rework's name makes the caption long.
+function fitText(el, size, width) {
+  const key = `${el.textContent}|${getComputedStyle(el).fontFamily}`;
+  if (el.dataset.fit === key) return;
+  el.dataset.fit = key;
+  el.style.fontSize = `${size}px`;
+  el.style.fontSize = `${Math.min(size, Math.floor(size * 10 * width / el.scrollWidth) / 10)}px`;
+}
+
 function layout(jump) {
   // Nothing at all until this map's scores are here. With fading on, only during a play.
   // Once hidden nothing moves, except for the results screen's final numbers as it fades out.
@@ -264,7 +290,9 @@ function layout(jump) {
   if (!visible && !live?.ended) return;
 
   const full = board.scores.length >= 100;
-  setText($('caption'), (!full ? `All ${board.scores.length} scores, sorted by ${sortBy}` : sortBy === 'score' ? 'Top 100 by score' : 'Top 100 by score, sorted by pp') + (live.noPp ? ' (pp if ranked)' : ''));
+  const about = [map.rework && !map.reworkFailed && map.rework, live.noPp && 'pp if ranked'].filter(Boolean); // whose pp the rows have
+  setText($('caption'), (!full ? `All ${board.scores.length} scores, sorted by ${sortBy}` : sortBy === 'score' ? 'Top 100 by score' : 'Top 100 by score, sorted by pp') + (about.length ? ` (${about.join(', ')})` : ''));
+  fitText($('caption'), 15, 322);
 
   if (playing && !me) { me = makeRow('me'); jump = true; }
   if (!playing && me) { me.el.remove(); me = null; jump = true; }
@@ -277,6 +305,7 @@ function layout(jump) {
     const mineValue = value({ pp: live.rankPp, score: live.score });
     mine = list.findIndex(x => !x.old && x.value < mineValue);
     if (mine < 0) mine = list.length;
+    while (mine > 0 && list[mine - 1].old && list[mine - 1].value < mineValue) mine--; // above the old one too, once it's beaten
     outside = full && !list.slice(mine).some(x => !x.old && x.value >= 0);
     if (outside) mine = list.length;
     fill(me, { username: player, score: live.score, combo: live.maxCombo, misses: live.misses, accuracy: live.accuracy / 100, grade: liveGrade(live), avatarUrl: live.avatar,
@@ -290,6 +319,7 @@ function layout(jump) {
     setText(x.row.rank, x.old ? (same(player, live.localPlayer) ? 'your best' : 'best score') : x.row === me && outside ? '100+' : x.value < 0 ? '-' : String(++rank));
   }
 
+  standing = { list, mine };
   me?.rank.classList.toggle('far', me.rank.textContent.length > 2);
 
   const start = Math.max(0, Math.min(list.length - count, mine - (count >> 1)));
@@ -310,10 +340,9 @@ function layout(jump) {
 
 // Any play shows its player, also on maps without a leaderboard.
 let shownPlayer = '';
-// osu!'s own flag pictures, named after the flag emoji's two characters.
-const flagUrl = country => `https://osu.ppy.sh/assets/images/flags/${[...country].map(c => (c.charCodeAt(0) + 127397).toString(16)).join('-')}.svg`;
+const flagUrl = country => `/flag/${country}`; // osu!'s own pictures, by way of the app
 function showPlayer() {
-  const p = live?.playerInfo, box = $('player');
+  const p = toggles.player && live?.playerInfo, box = $('player'); // the results screen gets it too
   box.classList.toggle('on', !!p && live.connected && (live.status === 'Playing' && !live.ended || !fade));
   const key = JSON.stringify(p);
   if (!p || key === shownPlayer) return; // the old one stays while it fades out
@@ -329,12 +358,18 @@ function showPlayer() {
   if (p.country) $('flag').src = flagUrl(p.country);
   setText(q('#country span'), p.countryRank != null ? rank(p.countryRank) : '');
 }
+const infoMods = { mods: document.querySelector('#info .mods') };
 // The combo out of the map's with the best so far, and how far into the map the play is.
 function showExtras() {
   const on = !!live?.connected && !!map && (live.status === 'Playing' && !live.ended || !fade);
-  for (const id of ['combo', 'time', 'counter']) $(id).classList.toggle('on', on && toggles[id]);
+  for (const id of ['combo', 'time', 'counter', 'score', 'info']) $(id).classList.toggle('on', on && toggles[id]);
   if (!on) return; // the last numbers stay while they fade out
   setText($('counterLabel'), [live.noPp && 'if ranked', map.rework ? `${map.reworkKind ?? 'proposed'}: ${map.rework}` : map.reworkFailed && 'rework failed, live pp'].filter(Boolean).join(', '));
+  setText($('infoTitle'), map.title);
+  setText($('infoArtist'), map.artist);
+  setText($('infoMapper'), map.creator ? `mapped by ${map.creator}` : '');
+  setText($('infoDiff'), map.version);
+  showMods(infoMods, map.mods === 'NM' ? [] : map.mods.match(/../g));
   setText($('comboNow'), String(live.combo ?? 0));
   setText($('comboMap'), String(map.maxCombo));
   setText($('comboBest'), live.status === 'Playing' ? `(${live.maxCombo})` : '');
@@ -358,7 +393,7 @@ function setLive(l) {
   showExtras();
   updateSort();
   if (retry || l.rankPp === 0 && l.status === 'Playing') shownPp = 0;
-  if (retry) countedPp = 0;
+  if (retry) countedPp = countedScore = 0;
   layout(retry);
   results.live(l);
 }
@@ -372,6 +407,7 @@ function tick() {
   const glide = (from, to) => Math.abs(to - from) < 0.5 ? to : from + (to - from) * 0.25;
   setText($('counterPp'), String(Math.round(countedPp = glide(countedPp, live?.pp ?? 0))));
   setText($('counterFcPp'), String(Math.round(countedFc = glide(countedFc, live?.fcPp ?? 0))));
+  setText($('score'), Math.round(countedScore = glide(countedScore, live?.score ?? 0)).toLocaleString('en-US'));
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -400,7 +436,7 @@ function applyLayout(next = places) {
   updateSort();
   $('time').classList.toggle('bar', toggles.timeStyle === 'bar');
   $('counter').classList.toggle('fc', toggles.counterStyle === 'fc');
-  for (const id of ['player', 'board', 'combo', 'time', 'counter']) {
+  for (const id of ['player', 'board', 'combo', 'time', 'counter', 'score', 'info']) {
     place($(id), places?.[id]);
     if (settings) dress($(id), places?.[id]?.look, settings);
   }
@@ -425,7 +461,8 @@ function setSettings(st) {
   settings = st;
   const root = document.documentElement.style;
   root.setProperty('--accent', st.accent);
-  if (!dragging?.()) { toggles = { player: st.showPlayer, combo: st.showCombo, time: st.showTime, counter: st.showCounter, timeStyle: st.timeStyle, counterStyle: st.counterStyle, sort: st.leaderboardSort }; applyLayout(st.layout); }
+  root.setProperty('--accent-row', rgba(st.accent, 28));
+  if (!dragging?.()) { toggles = { player: st.showPlayer, combo: st.showCombo, time: st.showTime, counter: st.showCounter, score: st.showScore, info: st.showInfo, timeStyle: st.timeStyle, counterStyle: st.counterStyle, sort: st.leaderboardSort }; applyLayout(st.layout); }
   document.body.style.fontFamily = fontStack(st.font);
   results.settings(st);
   if (st.leaderboardFade !== fade) { fade = st.leaderboardFade; layout(false); showPlayer(); showExtras(); }

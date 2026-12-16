@@ -20,7 +20,7 @@ public record TopPlay(int Position, ProfilePlay? Play, double Pp, bool Current);
 /// <summary>Some of a player's top plays, and what the play that just ended adds to their total pp.</summary>
 public record TopPlays(TopPlay[] Rows, double Gain)
 {
-    private const int rows = 5;
+    private const int rows = 12;
 
     /// <summary>Null when there's nothing to show. A play on a map that gives no pp isn't placed.</summary>
     public static TopPlays? For(ProfilePlay[] plays, int beatmapId, double pp, bool noPp)
@@ -43,7 +43,15 @@ public record TopPlays(TopPlay[] Rows, double Gain)
     }
 }
 
-public record BoardScore(long Id, string Username, string AvatarUrl, string Grade, long Score, int Combo, int Misses, double Accuracy, string[] Mods, double? Pp, bool Estimated);
+public record BoardScore(long Id, string Username, string AvatarUrl, string Grade, long Score, int Combo, int Misses, double Accuracy, string[] Mods, double? Pp, bool Estimated)
+{
+    /// <summary>False until osu! has worked out this score's pp.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Processed { get; init; } = true;
+    [System.Text.Json.Serialization.JsonIgnore] public ScoreMod[] FullMods { get; init; } = [];
+}
+
+/// <summary>A mod with its settings (custom speeds and so on) as JSON, or null when it has none.</summary>
+public record ScoreMod(string Acronym, string? Settings);
 
 public record Board(int BeatmapId, DateTime FetchedAt, BoardScore[] Scores);
 
@@ -62,10 +70,9 @@ internal sealed class LeaderboardFeed
         Timeout = TimeSpan.FromSeconds(15),
     };
 
-    /// <summary>The map's scores changed: a new copy, or null when there is nothing to show for this map.</summary>
-    public event Action<Board?>? Changed;
     /// <summary>Raised when <see cref="Status"/> changes.</summary>
     public event Action? StatusChanged;
+    /// <summary>The map's scores with osu!'s own pp, or null when there is nothing to show for this map.</summary>
     public Board? Current { get; private set; }
     /// <summary>A line for the window: how old the scores are, or why there are none.</summary>
     public string Status => message ?? (Current == null ? waiting : Current.Scores.Length == 0 ? $"Nobody has a score here yet. {age(Current)}" : age(Current));
@@ -101,7 +108,7 @@ internal sealed class LeaderboardFeed
             mapSince = now;
             retryAt = default;
             wasPlaying = false;
-            show(boards.GetValueOrDefault(beatmapId));
+            Current = boards.GetValueOrDefault(beatmapId);
             say(null);
         }
 
@@ -134,8 +141,7 @@ internal sealed class LeaderboardFeed
         refresh = false;
         if (skipCopy) say("Reading scores...");
         int id = beatmapId;
-        string? file = state.OsuFile;
-        fetch = (id, Task.Run(() => read(id, skipCopy, file)));
+        fetch = (id, Task.Run(() => Read(id, skipCopy)));
     }
 
     private void finish(int id, Task<Board> task)
@@ -146,7 +152,7 @@ internal sealed class LeaderboardFeed
             boards[id] = task.Result;
             if (id != beatmapId) return;
             retryAt = DateTime.UtcNow;
-            show(task.Result);
+            Current = task.Result;
             say(null);
             return;
         }
@@ -161,12 +167,6 @@ internal sealed class LeaderboardFeed
             MissingException => "osu! has no leaderboard for this map.",
             _ => "Couldn't read scores from track.cyceph.xyz. Try again in a moment.",
         });
-    }
-
-    private void show(Board? board)
-    {
-        Current = board;
-        Changed?.Invoke(board);
     }
 
     private void say(string? text)
@@ -185,7 +185,7 @@ internal sealed class LeaderboardFeed
     private sealed class BusyException(int retryAfter) : Exception { public int RetryAfter => retryAfter; }
     private sealed class MissingException : Exception;
 
-    private static async Task<Board> read(int id, bool skipCopy, string? osuFile)
+    internal static async Task<Board> Read(int id, bool skipCopy)
     {
         using var response = await http.GetAsync($"{site}/api/leaderboard?beatmapId={id}{(skipCopy ? "&refresh=1" : "")}");
         if (response.StatusCode == HttpStatusCode.NotFound) throw new MissingException();
@@ -199,50 +199,43 @@ internal sealed class LeaderboardFeed
         var age = (response.Headers.Date?.UtcDateTime ?? DateTime.UtcNow) - fetchedAt;
         if (age < TimeSpan.Zero) age = TimeSpan.Zero;
 
-        var maps = new Dictionary<string, MapPp>();
-        var scores = json.RootElement.GetProperty("scores").EnumerateArray().Select(s => parse(s, osuFile, maps)).ToArray();
+        var scores = json.RootElement.GetProperty("scores").EnumerateArray().Select(s => parse(s)).ToArray();
         return new Board(id, DateTime.UtcNow - age, scores);
     }
 
-    private static BoardScore parse(JsonElement s, string? osuFile, Dictionary<string, MapPp> maps)
+    private static BoardScore parse(JsonElement s)
     {
-        double? pp = s.GetProperty("pp") is { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : null;
-        bool estimated = false;
-        // osu! hasn't worked this score's pp out yet, so do it here. Null pp on a processed score means it gives none.
-        if (pp == null && s.TryGetProperty("statistics", out var statistics) && osuFile != null && ppMods(s.GetProperty("mods")) is { } key)
-        {
-            try
-            {
-                if (!maps.TryGetValue(key, out var map))
-                    maps[key] = map = new MapPp(File.ReadAllText(osuFile), MapPp.ParseMods(key));
-                int count(string name) => statistics.TryGetProperty(name, out var v) ? v.GetInt32() : 0;
-                pp = map.Update(new Hits(count("great"), count("large_tick_hit"), count("small_tick_hit"), count("small_tick_miss"),
-                    count("miss") + count("large_tick_miss"), s.GetProperty("combo").GetInt32())).Pp;
-                estimated = true;
-            }
-            catch { } // shown without pp until osu! has it
-        }
+        ScoreMod[] mods = [.. s.GetProperty("mods").EnumerateArray().Select(m => new ScoreMod(m.GetProperty("acronym").GetString()!, m.TryGetProperty("settings", out var set) ? set.GetRawText() : null))];
         return new BoardScore(
             s.GetProperty("id").GetInt64(), s.GetProperty("username").GetString()!, s.GetProperty("avatarUrl").GetString()!,
             s.GetProperty("grade").GetString()!, s.GetProperty("score").GetInt64(), s.GetProperty("combo").GetInt32(),
             s.GetProperty("misses").GetInt32(), s.GetProperty("accuracy").GetDouble(),
-            [.. s.GetProperty("mods").EnumerateArray().Select(m => m.GetProperty("acronym").GetString()!).Where(m => m != "CL").Select(m => m == "NC" ? "DT" : m)],
-            pp, estimated);
+            [.. mods.Select(m => m.Acronym).Where(m => m != "CL").Select(m => m == "NC" ? "DT" : m)],
+            s.GetProperty("pp") is { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : null, false)
+        { Processed = s.GetProperty("processed").GetBoolean(), FullMods = mods };
     }
 
-    /// <summary>The mod key for the pp calculator, or null when osu! gives no pp for these mods (custom speeds, fun mods).</summary>
-    private static string? ppMods(JsonElement mods)
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<byte[]?>> flags = new();
+
+    /// <summary>osu!'s flag picture for a country, or null. The app reads it because osu!'s website can ask a browser inside OBS
+    /// to prove it's human, and then there's no flag.</summary>
+    public static async Task<byte[]?> Flag(string country)
     {
-        var names = new HashSet<string>();
-        foreach (var mod in mods.EnumerateArray())
+        var flag = await flags.GetOrAdd(country, read);
+        if (flag == null) flags.TryRemove(country, out _);
+        return flag;
+
+        static async Task<byte[]?> read(string country)
         {
-            string name = mod.GetProperty("acronym").GetString()!;
-            if (name is "CL" or "SD" or "PF" or "NF") continue;
-            if (name is not ("HD" or "HR" or "EZ" or "DT" or "NC" or "HT" or "DC" or "FL") || mod.TryGetProperty("settings", out _)) return null;
-            names.Add(name switch { "NC" => "DT", "DC" => "HT", _ => name });
+            try
+            {
+                // Named after the flag emoji's two characters.
+                string name = string.Join('-', country.Select(c => (c + 127397).ToString("x")));
+                var bytes = await http.GetByteArrayAsync($"https://osu.ppy.sh/assets/images/flags/{name}.svg");
+                return bytes.AsSpan().StartsWith("<svg"u8) ? bytes : null;
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return null; }
         }
-        string key = string.Concat(new[] { "HD", "EZ", "HR", "DT", "HT", "FL" }.Where(names.Contains));
-        return key == "" ? "NM" : key;
     }
 
     private sealed class Lookup { public PlayerInfo? Info; public DateTime Due; public Task<PlayerInfo>? Task; }

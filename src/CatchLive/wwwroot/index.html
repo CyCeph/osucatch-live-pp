@@ -38,8 +38,7 @@
   * { box-sizing: border-box; margin: 0; }
   html, body { background: transparent; }
   html.browser, html.browser body { background: #0b0c10; min-height: 100%; }
-  html.browser body.track { background: #121214; }
-  html.browser:has(body.track) { background: #121214; }
+  html.browser.track, html.browser body.track { background: #121214; }
   body {
     font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
     color: var(--text);
@@ -61,7 +60,7 @@
   .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; padding: 0 5px; margin: 0 -5px; }
   .title span { display: inline-block; white-space: pre; }
   /* A title that doesn't fit scrolls (scrollTitle); the fade shows there's more. */
-  .title.long { mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
+  .title.long { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
   .diff { color: var(--muted); font-weight: 400; }
   .mods { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); flex: none; }
   .graph { display: block; width: 100%; height: 64px; margin: 10px 0 12px; }
@@ -92,7 +91,7 @@
   .cmp { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; line-height: 1; margin-top: 6px; }
   .fc .cmp { font-size: 12px; margin-left: 6px; }
   /* Its extra line comes out of the graph, so the card still fits the 200px OBS source. */
-  body:not(.corner) .card:has(#cmpPp:not(.off)) .graph { height: 46px; }
+  body:not(.corner) .card.comparing .graph { height: 46px; }
   .up { color: var(--good); }
   .down { color: var(--miss); }
   /* Only pp, or "451pp/480pp": as small as what's in it. */
@@ -128,7 +127,7 @@
   body.corner .cmp, body.corner .rework { font-size: 15px; }
   /* The layout editor can make it narrower, and wide enough for one line under the graph. */
   body.corner .stats { flex-wrap: wrap; row-gap: 2px; }
-  body.corner .stats:has(> .off) { justify-content: flex-start; gap: 2px 22px; }
+  body.corner .stats.some { justify-content: flex-start; gap: 2px 22px; }
   body.corner .wide .row { flex-direction: row; align-items: flex-end; }
   body.corner .wide .topline { justify-content: flex-end; flex-wrap: nowrap; }
   body.corner .wide .fc { order: 0; }
@@ -278,6 +277,7 @@ function setLive(l) {
   comparing = l.livePp != null;
   if (comparing) { target.livePp = l.livePp; target.liveFcPp = l.liveFcPp; }
   $('cmpPp').classList.toggle('off', !comparing);
+  $('card').classList.toggle('comparing', comparing);
   $('diffFc').classList.toggle('off', !comparing);
   $('fcLabel').textContent = playing ? 'if FC' : 'SS';
   $('stars').textContent = (playing && l.stars > 0 ? l.stars : map?.stars ?? 0).toFixed(2);
@@ -311,6 +311,7 @@ function placeCard(p) {
     off($('ppCol'), 'pp');
     off($('fcLine'), 'fc');
     off($('statsRow'), 'stars', 'acc', 'misses', 'combo');
+    $('statsRow').classList.toggle('some', ['stars', 'acc', 'misses', 'combo'].some(piece => hide.includes(piece)));
     off($('stars').parentNode, 'stars');
     off($('acc').parentNode, 'acc');
     off($('missBox'), 'misses');
@@ -333,6 +334,7 @@ function setSettings(st) {
   const root = document.documentElement.style;
   root.setProperty('--accent', st.accent);
   root.setProperty('--accent-dim', rgba(st.accent, 22));
+  document.documentElement.classList.toggle('track', st.theme === 'track');
   document.body.classList.toggle('track', st.theme === 'track');
   root.setProperty('--panel', rgba(themeLook(st).background, st.backgroundOpacity));
   size = `scale(${st.scalePercent / 100})`;

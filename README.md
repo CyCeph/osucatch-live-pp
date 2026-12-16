@@ -35,8 +35,8 @@ A second overlay for full-screen videos and streams: the map's top 100 on the le
 
 Copy its URL from the app's **Leaderboard** tab (`http://localhost:24051/leaderboard`) into a Browser Source with Width 1920 and Height 1080.
 
-- **Edit layout** (Leaderboard tab) opens an editor in your browser. Its menu has everything you can have on screen: the player card, leaderboard and pp card, plus a small pp counter (only pp, or pp / if FC), a combo counter and the time in the map (as a ring or a bar), which are off until you tick them. On the pp card you can switch each piece on or off, like the graph, misses or combo. Drag them where you want, stretch or scale them, and give each its own colours, opacity, font and text outline. It saves as you go, and OBS follows along. **Save backup** keeps the layout in a small file you can load again or share. Still one source in OBS.
-- **Results screen** (off until you tick it, Leaderboard tab): after a play, a full-screen page over osu!'s own results plays your pp back as it grew, shows where you missed, ends on your grade, and places the play among your top plays. **Preview** shows it on the selected map.
+- **Edit layout** (Leaderboard tab) opens an editor in your browser. Its menu has everything you can have on screen: the player card, leaderboard and pp card, plus a small pp counter (only pp, or pp / if FC), a score counter, a combo counter, the map's info (song, mapper, difficulty and mods) and the time in the map (as a ring or a bar), which are off until you tick them. On the pp card you can switch each piece on or off, like the graph, misses or combo. Drag them where you want, stretch or scale them, and give each its own colours, opacity, font and text outline. It saves as you go, and OBS follows along. **Save backup** keeps the layout in a small file you can load again or share. Still one source in OBS.
+- **Results screen** (off until you tick it, Leaderboard tab): after a play, a full-screen page over osu!'s own results with your grade, pp, accuracy, combo, score and misses, the map's leaderboard around your play, and where it lands among your top plays. **Preview** shows it on the selected map.
 - **Font:** any font installed on your PC, under **Settings**. It applies to both overlays.
 - **Sorted by** pp or score, picked in Edit layout.
 - **Replays work too**: the climbing row gets the replay player's name and avatar.
@@ -86,7 +86,7 @@ The overlay is see-through in OBS. Opened in a normal browser it gets a dark bac
 - **Confirmed changes**: the osu!catch changes osu! has confirmed for its next pp update, so far
 - **Other reworks**: three by trig0n (his catch rework, edge dash and visual changes), harmonic weighting (part of the confirmed changes), and osu!catch pp as it was before May 2020
 
-On the leaderboard layout it changes the pp card and the results screen. Leaderboard rows, yours included, always show osu!'s real pp.
+On the leaderboard layout it changes everything, rows included: the app works out every score in the top 100 again on your PC, and the line above the rows says which rework it is. A score that can't be calculated shows "-". Only the top plays on the results screen keep osu!'s current pp.
 
 The first time you pick one, the app asks before downloading it (about 5 MB). It stays in use across app updates, and only downloads again when the rework itself has changed. The overlay always labels these numbers ("pp: Confirmed changes", "proposed: ..." or "historical: ..."), so viewers don't mistake them for real pp.
 

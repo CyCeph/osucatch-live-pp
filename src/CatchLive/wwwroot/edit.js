@@ -9,7 +9,9 @@ const parts = {
   card: { name: 'PP card', about: 'Click what you want on it:', el: () => card.contentDocument?.getElementById('card'),
     pieces: { title: 'Title', graph: 'Graph', pp: 'PP', fc: 'If FC', stars: 'Stars', acc: 'Accuracy', misses: 'Misses', combo: 'Combo' } },
   counter: { name: 'PP counter', about: 'Only the pp, in a small box', el: () => $('counter'), choice: ['counterStyle', { pp: 'Only pp', fc: 'pp / if FC' }] },
+  score: { name: 'Score', about: "For when osu!'s is hidden", el: () => $('score') },
   combo: { name: 'Combo', about: "Now, map and your best", el: () => $('combo') },
+  info: { name: 'Map info', about: 'Song, mapper, difficulty, mods', el: () => $('info') },
   time: { name: 'Time', about: 'How far into the map', el: () => $('time'), choice: ['timeStyle', { ring: 'Ring', bar: 'Bar' }] },
 };
 
@@ -102,11 +104,12 @@ const shows = id => id in toggles ? toggles[id] : places?.[id]?.show !== false;
 // Where the parts are without a saved layout. The pp card's size setting still counts there.
 const standard = { player: { x: 12, y: 54, scale: 1, bottom: false }, board: { x: 12, y: 180, scale: 1, bottom: false },
   get card() { const scale = (settings?.scalePercent ?? 100) / 100; return { x: Math.round(W - 12 - 328 * scale), y: 72, scale, bottom: true }; },
-  combo: { x: 12, y: 838, scale: 1, bottom: false }, time: { x: 12, y: 898, scale: 1, bottom: false }, counter: { x: 12, y: 1012, scale: 1, bottom: false } };
+  combo: { x: 12, y: 838, scale: 1, bottom: false }, time: { x: 12, y: 898, scale: 1, bottom: false }, counter: { x: 12, y: 1012, scale: 1, bottom: false },
+  score: { x: 1580, y: 12, scale: 1, bottom: false }, info: { x: 1580, y: 132, scale: 1, bottom: false } };
 
-const showing = () => ({ showPlayer: toggles.player, showCombo: toggles.combo, showTime: toggles.time, showCounter: toggles.counter, timeStyle: toggles.timeStyle, counterStyle: toggles.counterStyle, sort: toggles.sort });
+const showing = () => ({ showPlayer: toggles.player, showCombo: toggles.combo, showTime: toggles.time, showCounter: toggles.counter, showScore: toggles.score, showInfo: toggles.info, timeStyle: toggles.timeStyle, counterStyle: toggles.counterStyle, sort: toggles.sort });
 // The sides that stretch a part, besides the corners that scale it: only where there's something to fill the room with.
-const stretches = { player: 'x', board: 'xy', card: 'xy', combo: 'x', counter: 'x', get time() { return toggles.timeStyle === 'bar' ? 'x' : ''; } };
+const stretches = { player: 'x', board: 'xy', card: 'xy', combo: 'x', counter: 'x', score: 'x', info: 'x', get time() { return toggles.timeStyle === 'bar' ? 'x' : ''; } };
 
 function save(next, remember = true) {
   if (remember) history.push({ places: places && JSON.parse(JSON.stringify(places)), toggles });
@@ -189,7 +192,7 @@ for (const [id, p] of Object.entries(parts)) {
 }
 
 // Before scaling. Narrower than this, the numbers no longer fit.
-const least = { player: 260, board: 328, card: 240, combo: 290, time: 200, counter: 130 };
+const least = { player: 260, board: 328, card: 240, combo: 290, time: 200, counter: 130, score: 200, info: 220 };
 const width = id => current()[id].width ?? (parts[id].el()?.offsetWidth || 328);
 const height = id => current()[id].height ?? (id === 'board' ? 8 : 76);
 
@@ -406,7 +409,7 @@ function readBackup(text) {
   const number = (v, min, max, fallback) => { if (v == null && fallback !== undefined) return fallback; if (typeof v !== 'number' || !(v >= min && v <= max)) throw 0; return v; };
   if (b.app !== 'osucatch-live-pp') throw 0;
   for (const id in parts) {
-    if (!b.layout[id] && ['combo', 'time', 'counter'].includes(id)) continue; // a backup from before these existed
+    if (!b.layout[id] && ['combo', 'time', 'counter', 'score', 'info'].includes(id)) continue; // a backup from before these existed
     const p = b.layout[id], l = p.look ?? {}, own = {};
     for (const key of ['accent', 'text', 'number', 'background', 'outlineColor']) if (l[key] != null) { if (!/^#[0-9a-f]{6}$/i.test(l[key])) throw 0; own[key] = l[key]; }
     for (const key of ['backgroundOpacity', 'opacity']) if (l[key] != null) own[key] = Math.round(number(l[key], 0, 100));
@@ -421,7 +424,7 @@ function readBackup(text) {
     }
   }
   if (layout.board.height != null) layout.board.height = Math.max(3, Math.min(14, Math.round(layout.board.height)));
-  return { layout, shown: { player: b.showPlayer !== false, combo: b.showCombo === true, time: b.showTime === true, counter: b.showCounter === true,
+  return { layout, shown: { player: b.showPlayer !== false, combo: b.showCombo === true, time: b.showTime === true, counter: b.showCounter === true, score: b.showScore === true, info: b.showInfo === true,
     timeStyle: b.timeStyle === 'bar' ? 'bar' : 'ring', counterStyle: b.counterStyle === 'fc' ? 'fc' : 'pp', sort: ['pp', 'score'].includes(b.sort) ? b.sort : toggles.sort } };
 }
 

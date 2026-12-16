@@ -34,6 +34,23 @@ internal static class Program
             return 0;
         }
 
+        // osucatch-live-pp board <beatmap id> <file.osu> [rework folder]: the top 100 worked out here next to osu!'s own pp, and how long it took.
+        if (args.Length >= 3 && args[0] == "board")
+        {
+            AttachConsole(-1);
+            var board = LeaderboardFeed.Read(int.Parse(args[1]), false).GetAwaiter().GetResult();
+            var rows = new RowPp(File.ReadAllText(args[2]), args.Length > 3 ? new ReworkCalculator(Reworks.All[0], Path.GetFullPath(args[3])) : null);
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            var priced = rows.Price(board.Scores, true);
+            long first = time.ElapsedMilliseconds;
+            time.Restart();
+            rows.Price(board.Scores, true);
+            foreach (var (osu, here) in board.Scores.Zip(priced))
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{osu.Username}	{string.Join(' ', osu.FullMods.Select(m => m.Acronym + m.Settings))}	{osu.Misses}	{osu.Pp:F2}	{here.Pp:F2}"));
+            Console.WriteLine($"{priced.Length} rows, {rows.Combinations} mod combinations, {first} ms the first time, {time.ElapsedMilliseconds} ms after that");
+            return 0;
+        }
+
         // osucatch-live-pp --port <port>: a test copy beside the running one, which never saves settings.
         int? testPort = args.Length == 2 && args[0] == "--port" ? int.Parse(args[1]) : null;
 

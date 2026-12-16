@@ -37,13 +37,17 @@ public sealed class Settings
     public bool ShowCounter { get; set; }
     /// <summary>"pp", or "fc" for "451pp/480pp": the pp now and if the rest is an FC.</summary>
     public string CounterStyle { get; set; } = "pp";
+    /// <summary>On the leaderboard layout, the score in a small box, for playing with osu!'s own hidden.</summary>
+    public bool ShowScore { get; set; }
+    /// <summary>On the leaderboard layout, the map's title, artist, mapper, difficulty and mods.</summary>
+    public bool ShowInfo { get; set; }
     /// <summary>On the leaderboard layout, a ring or bar that fills as the map goes by, with the time played.</summary>
     public bool ShowTime { get; set; }
     /// <summary>"ring" or "bar".</summary>
     public string TimeStyle { get; set; } = "ring";
     /// <summary>A full-screen results screen over osu!'s own, after a play.</summary>
     public bool ShowResults { get; set; }
-    /// <summary>Where the layout editor put the leaderboard layout's parts ("player", "board", "card", "combo", "time", "counter"). Null is the standard layout.</summary>
+    /// <summary>Where the layout editor put the leaderboard layout's parts ("player", "board", "card", "combo", "time", "counter", "score", "info"). Null is the standard layout.</summary>
     public Dictionary<string, Place>? Layout { get; set; }
     /// <summary>An installed font for both overlays, or empty for the theme's own.</summary>
     public string Font { get; set; } = "";

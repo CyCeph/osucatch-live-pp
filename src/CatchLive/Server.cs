@@ -101,7 +101,7 @@ internal sealed class Server(Settings settings)
                 if (lastLive != null) await send(socket, gate, lastLive);
                 // Any website can open a local WebSocket, so only this app's own page gets to change something.
                 bool own = context.Request.Headers["Origin"] == $"http://{context.Request.UserHostName}";
-                var buffer = new byte[4096];
+                var buffer = new byte[16384];
                 while (socket.State == WebSocketState.Open)
                 {
                     var r = await socket.ReceiveAsync(buffer, CancellationToken.None);
@@ -128,6 +128,19 @@ internal sealed class Server(Settings settings)
                     context.Response.Headers["Cache-Control"] = "no-store";
                     await using var image = File.OpenRead(picture);
                     await image.CopyToAsync(context.Response.OutputStream);
+                }
+                else context.Response.StatusCode = 404;
+                context.Response.Close();
+                return;
+            }
+            if (Regex.IsMatch(path, "^flag/[A-Z]{2}$"))
+            {
+                if (await LeaderboardFeed.Flag(path[5..]) is { } flag)
+                {
+                    context.Response.ContentType = "image/svg+xml";
+                    context.Response.Headers["Cache-Control"] = "max-age=86400";
+                    context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'";
+                    await context.Response.OutputStream.WriteAsync(flag);
                 }
                 else context.Response.StatusCode = 404;
                 context.Response.Close();
@@ -171,14 +184,14 @@ internal sealed class Server(Settings settings)
                 && (p.Hide == null || p.Hide.Length <= 8 && p.Hide.All(h => h is "title" or "graph" or "pp" or "fc" or "stars" or "acc" or "misses" or "combo"));
             static bool fineLook(Look l) => l is { BackgroundOpacity: null or (>= 0 and <= 100), Opacity: null or (>= 0 and <= 100), Font: null or { Length: <= 64 }, Outline: null or (>= 0 and <= 5) }
                 && new[] { l.Accent, l.Text, l.Number, l.Background, l.OutlineColor }.All(c => c == null || Regex.IsMatch(c, "^#[0-9a-fA-F]{6}$"));
-            if (m.Layout != null && !(m.Layout.Keys.All(k => k is "player" or "board" or "card" or "combo" or "time" or "counter") && m.Layout.Values.All(fine))) return;
+            if (m.Layout != null && !(m.Layout.Keys.All(k => k is "player" or "board" or "card" or "combo" or "time" or "counter" or "score" or "info") && m.Layout.Values.All(fine))) return;
             if (m.TimeStyle is not ("ring" or "bar") || m.CounterStyle is not ("pp" or "fc") || m.Sort is not ("pp" or "score")) return;
             LayoutEdited?.Invoke(m);
         }
         catch (JsonException) { }
     }
 
-    public sealed record LayoutMessage(string? Type, Dictionary<string, Place>? Layout, bool ShowPlayer, bool ShowCombo, bool ShowTime, bool ShowCounter, string? TimeStyle, string? CounterStyle, string? Sort);
+    public sealed record LayoutMessage(string? Type, Dictionary<string, Place>? Layout, bool ShowPlayer, bool ShowCombo, bool ShowTime, bool ShowCounter, bool ShowScore, bool ShowInfo, string? TimeStyle, string? CounterStyle, string? Sort);
 
     private void removeClient(WebSocket socket)
     {
@@ -225,12 +238,18 @@ internal sealed class Server(Settings settings)
     {
         using var reader = new StableReader();
         string? mapKey = null;
-        Task<(MapPp Live, ReworkMap? Rework, string? ReworkError)>? loading = null;
+        Task<(MapPp Live, ReworkMap? Rework, string? ReworkError, string Content)>? loading = null;
         MapPp? map = null;
         ReworkMap? reworkMap = null;
         bool? wasConnected = null;
         bool played = false;
-        Leaderboard.Changed += publishBoard;
+        string content = ""; // the loaded map's .osu file
+        int mapId = 0;
+        // The rows get the same pp as everything else. Which scores and calculator the board was last made for, and the work going on.
+        (Board? Scores, ReworkCalculator? Calculator) boardFor = default;
+        (string Content, ReworkCalculator? Calculator, RowPp Pp)? prices = null;
+        Task<BoardScore[]>? pricing = null;
+        publishBoard(null);
 
         while (true)
         {
@@ -281,19 +300,20 @@ internal sealed class Server(Settings settings)
                 var calculator = rework;
                 loading = Task.Run(() =>
                 {
-                    string content = File.ReadAllText(file);
-                    var live = new MapPp(content, MapPp.ParseMods(modKey));
-                    if (calculator == null) return (live, (ReworkMap?)null, (string?)null);
+                    string text = File.ReadAllText(file);
+                    var live = new MapPp(text, MapPp.ParseMods(modKey));
+                    if (calculator == null) return (live, (ReworkMap?)null, (string?)null, text);
                     // A rework that can't calculate this map falls back to live pp, with a note.
-                    try { return (live, calculator.Load(content, modKey), null); }
-                    catch (Exception e) { return (live, null, e.Message); }
+                    try { return (live, calculator.Load(text, modKey), null, text); }
+                    catch (Exception e) { return (live, null, e.Message, text); }
                 });
             }
             if (loading is { IsCompleted: true })
             {
                 if (loading.IsCompletedSuccessfully)
                 {
-                    (map, reworkMap, string? reworkError) = loading.Result;
+                    (map, reworkMap, string? reworkError, content) = loading.Result;
+                    mapId = state.BeatmapId;
                     publishMap(map, reworkMap, reworkError != null, modKey, state.BeatmapId);
                     Map = new MapLine($"{map.Artist} - {map.Title} [{map.Version}]", modKey == "NM" ? "" : "+" + modKey, reworkMap?.Stars ?? map.Full.StarRating);
                     MapProblem = reworkError != null ? $"The rework can't calculate this map ({reworkError}); showing live pp." : null;
@@ -309,6 +329,7 @@ internal sealed class Server(Settings settings)
             }
             setSetup(true, map != null);
             if (map == null) return;
+            if (loading == null) stepBoard();
 
             var hits = state.Hits;
             bool playing = (results || state.Status == OsuStatus.Playing) && hits != null;
@@ -316,8 +337,8 @@ internal sealed class Server(Settings settings)
             var live = playing ? (reworkMap != null ? reworkMap.Update(hits!.Value) : map.Update(hits!.Value)) : null;
             // Compare mode: live pp next to the rework's, so the overlay can show the difference.
             bool compare = reworkMap != null && settings.CompareLive;
-            // The leaderboard always ranks by osu!'s own pp, whatever the pp mode.
-            var livePp = (compare || (reworkMap != null && boardOpen)) && playing ? map.Update(hits!.Value) : null;
+            // The results screen's top plays are osu!'s own pp, so the play goes among them with that.
+            var livePp = (compare || (reworkMap != null && results)) && playing ? map.Update(hits!.Value) : null;
             publishLive(new
             {
                 type = "live",
@@ -346,8 +367,40 @@ internal sealed class Server(Settings settings)
                 silver = (state.Mods & (8 | 1024)) != 0,
                 // Only ranked maps give pp; the overlays say so when this one doesn't.
                 noPp = state.NoPp,
-                rankPp = (livePp ?? live)?.Pp ?? 0,
+                rankPp = live?.Pp ?? 0, // what the leaderboard places the play by
             });
+        }
+
+        void stepBoard()
+        {
+            var calculator = reworkMap?.Calculator;
+            var scores = Leaderboard.Current is { } current && current.BeatmapId == mapId ? current : null;
+            if (!ReferenceEquals(scores, boardFor.Scores) || calculator != boardFor.Calculator)
+            {
+                // A newer copy of the same map's scores takes the old one's place when it's ready. Otherwise there's nothing to
+                // show until then, so rows with different kinds of pp never stand together.
+                if (scores?.BeatmapId != boardFor.Scores?.BeatmapId || calculator != boardFor.Calculator) publishBoard(null);
+                boardFor = (scores, calculator);
+                pricing = null;
+                if (scores != null && (calculator != null || scores.Scores.Any(s => s.Pp == null && !s.Processed)))
+                {
+                    if (prices?.Content != content || prices?.Calculator != calculator) prices = (content, calculator, new RowPp(content, calculator));
+                    var pp = prices!.Value.Pp;
+                    pricing = Task.Run(() =>
+                    {
+                        // Never in the way of osu! or the live pp.
+                        Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                        try { return pp.Price(scores.Scores, calculator != null); }
+                        finally { Thread.CurrentThread.Priority = ThreadPriority.Normal; }
+                    });
+                }
+                else if (scores != null) publishBoard(scores);
+            }
+            if (pricing is { IsCompleted: true } done)
+            {
+                pricing = null;
+                publishBoard(boardFor.Scores! with { Scores = done.Result });
+            }
         }
     }
 
@@ -404,6 +457,8 @@ internal sealed class Server(Settings settings)
             settings.ShowTime,
             settings.TimeStyle,
             settings.ShowCounter,
+            settings.ShowScore,
+            settings.ShowInfo,
             settings.CounterStyle,
             settings.ShowResults,
             settings.Layout,
