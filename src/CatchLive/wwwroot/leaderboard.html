@@ -196,10 +196,11 @@ const rows = new Map(); // score id -> row
 let standing = { list: [], mine: 0 }; // the rows in order, and where this play is
 let me = null, shownPp = 0, countedPp = 0, countedFc = 0, countedScore = 0;
 let toggles = { player: true, combo: false, time: false, counter: false, score: false, info: false, timeStyle: 'ring', counterStyle: 'pp', sort: 'pp' }; // what the layout editor's menu sets besides the layout
-let sortSetting = 'pp', sortBy = 'pp', fade = true;
+let sortSetting = 'pp', sortBy = 'pp', fade = true, hideReplay = false;
 const value = s => sortBy === 'score' ? s.score : s.pp ?? -1;
 
-const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const plain = name => name.toLowerCase().replaceAll('_', ' '); // osu! lets "a b" sign in as "a_b"
+const same = (a, b) => !!a && !!b && plain(a) === plain(b);
 const short = n => n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n);
 const gradeText = { XH: 'SS', X: 'SS', SH: 'S' };
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -303,13 +304,18 @@ function layout(jump) {
   setText($('caption'), (!full ? `All ${board.scores.length} scores, sorted by ${sortBy}` : sortBy === 'score' ? 'Top 100 by score' : 'Top 100 by score, sorted by pp') + (about.length ? ` (${about.join(', ')})` : ''));
   fitText($('caption'), 15, 322);
 
-  if (playing && !me) { me = makeRow('me'); jump = true; }
-  if (!playing && me) { me.el.remove(); me = null; jump = true; }
+  // A replay of a score that's already on the board would be there twice. Your own replays look like any play of yours.
+  const onlyBoard = playing && hideReplay && !!live.player && !!live.localPlayer && !same(live.player, live.localPlayer);
+  const mineShown = playing && !onlyBoard;
+  if (mineShown && !me) { me = makeRow('me'); jump = true; }
+  if (!mineShown && me) { me.el.remove(); me = null; jump = true; }
   const player = live.player || live.localPlayer || '';
 
-  const list = board.scores.map(s => ({ row: rows.get(s.id), value: value(s), old: playing && same(s.username, player) }));
+  const list = board.scores.map(s => ({ row: rows.get(s.id), value: value(s), old: mineShown && same(s.username, player) }));
   let outside = false, mine = 0;
-  if (playing) {
+  if (onlyBoard) mine = Math.max(0, board.scores.findIndex(s => same(s.username, player)));
+  board.scores.forEach((s, i) => list[i].row.el.classList.toggle('me', onlyBoard && same(s.username, player)));
+  if (mineShown) {
     // The place to take: above the first score this play beats, not counting the player's own old one.
     const mineValue = value({ pp: live.rankPp, score: live.score });
     mine = list.findIndex(x => !x.old && x.value < mineValue);
@@ -474,6 +480,7 @@ function setSettings(st) {
   if (!dragging?.()) { toggles = { player: st.showPlayer, combo: st.showCombo, time: st.showTime, counter: st.showCounter, score: st.showScore, info: st.showInfo, timeStyle: st.timeStyle, counterStyle: st.counterStyle, sort: st.leaderboardSort }; applyLayout(st.layout); }
   document.body.style.fontFamily = fontStack(st.font);
   results.settings(st);
+  if (st.hideReplayRow !== hideReplay) { hideReplay = st.hideReplayRow; layout(true); }
   if (st.leaderboardFade !== fade) { fade = st.leaderboardFade; layout(false); showPlayer(); showExtras(); }
   document.body.classList.toggle('track', st.theme === 'track');
   root.setProperty('--panel', rgba(themeLook(st).background, st.backgroundOpacity));

@@ -154,6 +154,7 @@ internal sealed class MainWindow : Form
         var fade = check("Fade out between plays", () => settings.LeaderboardFade, v => settings.LeaderboardFade = v);
         fade.Margin = new Padding(0, 4, 0, 3);
         page.Controls.Add(fade);
+        page.Controls.Add(check("Hide the current play from the leaderboard in replays", () => settings.HideReplayRow, v => settings.HideReplayRow = v));
         var resultsRow = row();
         var resultsCheck = check("Results screen after a play, over osu!'s own", () => settings.ShowResults, v => settings.ShowResults = v);
         resultsCheck.Anchor = AnchorStyles.Left;

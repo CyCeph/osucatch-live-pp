@@ -452,6 +452,7 @@ internal sealed class Server(Settings settings)
             settings.BackgroundOpacity,
             settings.LeaderboardSort,
             settings.LeaderboardFade,
+            settings.HideReplayRow,
             settings.ShowPlayer,
             settings.ShowCombo,
             settings.ShowTime,

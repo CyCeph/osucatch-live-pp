@@ -39,7 +39,7 @@ Copy its URL from the app's **Leaderboard** tab (`http://localhost:24051/leaderb
 - **Results screen** (off until you tick it, Leaderboard tab): after a play, a full-screen page over osu!'s own results with your grade, pp, accuracy, combo, score and misses, the map's leaderboard around your play, and where it lands among your top plays. **Preview** shows it on the selected map.
 - **Font:** any font installed on your PC, under **Settings**. It applies to both overlays.
 - **Sorted by** pp or score, picked in Edit layout.
-- **Replays work too**: the climbing row gets the replay player's name and avatar.
+- **Replays work too**: the climbing row gets the replay player's name and avatar. Tick **Hide the current play from the leaderboard in replays** to see only their real score, highlighted, instead of both. It works for other players' replays; the app can't tell a replay of your own from a play.
 - **Player card:** picture, name, world rank, flag and country rank of whoever is playing, at the top left, just under osu!'s default health bar. Ranks can be up to an hour old. Turn it off in Edit layout if it covers something in your skin.
 - **Already on the leaderboard?** Your old score stays as a dimmed "your best" row.
 - **It fades out between plays**, so it never covers the results screen. Untick **Fade out between plays** to keep it up.

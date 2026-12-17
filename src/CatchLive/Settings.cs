@@ -29,6 +29,8 @@ public sealed class Settings
     public string LeaderboardSort { get; set; } = "pp";
     /// <summary>Fade the leaderboard layout out between plays, instead of keeping it up in song select and the menu.</summary>
     public bool LeaderboardFade { get; set; } = true;
+    /// <summary>While watching someone else's play, only the map's own scores on the leaderboard, with theirs marked.</summary>
+    public bool HideReplayRow { get; set; }
     /// <summary>The player's picture, flag and ranks above the leaderboard.</summary>
     public bool ShowPlayer { get; set; } = true;
     /// <summary>"25/1604 Combo (828)" on the leaderboard layout: the combo, the map's, and the best so far.</summary>
