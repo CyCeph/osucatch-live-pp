@@ -6,6 +6,7 @@
 
 - **PP with the changes osu! has confirmed** for its next pp update, and proposed reworks or pre-2020 pp: see what your play would be worth
 - **Current pp**, and what you'd get if you FC from here
+- **SS pp in song select**: scroll through maps and see what each one gives for an SS, in the pp you picked
 - **A difficulty graph** of the map that fills in as you play
 - **Stars, accuracy, misses and combo**, updated live
 - **A live leaderboard layout** for videos and streams: your play climbs the map's top 100 as you go

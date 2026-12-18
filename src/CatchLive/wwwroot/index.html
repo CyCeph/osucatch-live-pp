@@ -69,6 +69,7 @@
   .pp small { font-size: 18px; font-weight: 600; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
   /* Above the "pp" on the small card, where there's no room beside it. */
   .pp { position: relative; white-space: nowrap; }
+  .fc.between { display: none; }
   .pp #ifRanked { position: absolute; left: 100%; top: 3px; margin-left: -20px; font-size: 12px; line-height: 1; font-weight: 400; }
   .side { text-align: right; min-width: 0; }
   .topline { display: flex; justify-content: flex-end; align-items: baseline; gap: 12px; min-height: 18px; }
@@ -151,7 +152,7 @@
   </svg>
   <div class="row" id="row">
     <div id="ppCol">
-      <div class="pp" id="ppBox"><span id="pp">0</span><small>pp</small><small class="off" id="ifRanked">if ranked</small></div>
+      <div class="pp" id="ppBox"><span id="pp">0</span><small>pp</small><small class="off" id="ssTag">&nbsp;SS</small><small class="off" id="ifRanked">if ranked</small></div>
       <div class="cmp off" id="cmpPp">live <span id="livePp">0</span>pp <span id="diffPp"></span></div>
     </div>
     <div class="side">
@@ -173,7 +174,7 @@ const corner = location.search.includes('corner');
 if (corner) document.body.classList.add('corner');
 const $ = id => document.getElementById(id);
 const W = 400, H = 64;
-let map = null, last = null, fade = true;
+let map = null, last = null, fade = true, wasPlaying = false;
 const keys = ['pp', 'fcPp', 'livePp', 'liveFcPp'];
 const shown = { pp: 0, fcPp: 0, livePp: 0, liveFcPp: 0 }, target = { ...shown };
 let comparing = false;
@@ -269,11 +270,16 @@ function setLive(l) {
   last = l;
   if (relabel) showLabel();
   // Unless that's turned off, the leaderboard layout is only up during a play, and fades out with the final numbers.
+  const playing = l.status === 'Playing', started = playing !== wasPlaying;
+  wasPlaying = playing;
+  if (started) shown.pp = target.pp = playing ? l.pp : l.fcPp; // no counting down from the SS pp when a play starts, also while hidden
   if (!l.connected || (corner && fade && (l.status !== 'Playing' || l.ended))) { $('card').classList.add('hidden'); return; }
   if (map) $('card').classList.remove('hidden');
-  const playing = l.status === 'Playing';
-  target.pp = l.pp;
+  // Between plays the big number is what the map gives for an SS, so it can be seen while picking one.
+  target.pp = playing ? l.pp : l.fcPp;
   target.fcPp = l.fcPp;
+  $('ssTag').classList.toggle('off', playing);
+  $('fcLine').classList.toggle('between', !playing);
   comparing = l.livePp != null;
   if (comparing) { target.livePp = l.livePp; target.liveFcPp = l.liveFcPp; }
   $('cmpPp').classList.toggle('off', !comparing);
