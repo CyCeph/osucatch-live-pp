@@ -272,7 +272,8 @@ function setLive(l) {
   // Unless that's turned off, the leaderboard layout is only up during a play, and fades out with the final numbers.
   const playing = l.status === 'Playing', started = playing !== wasPlaying;
   wasPlaying = playing;
-  if (started) shown.pp = target.pp = playing ? l.pp : l.fcPp; // no counting down from the SS pp when a play starts, also while hidden
+  // No counting down from the SS pp when a play starts, also while hidden.
+  if (started) { shown.pp = target.pp = playing ? l.pp : l.fcPp; if (l.livePp != null) shown.livePp = target.livePp = playing ? l.livePp : l.liveFcPp; }
   if (!l.connected || (corner && fade && (l.status !== 'Playing' || l.ended))) { $('card').classList.add('hidden'); return; }
   if (map) $('card').classList.remove('hidden');
   // Between plays the big number is what the map gives for an SS, so it can be seen while picking one.
@@ -281,7 +282,7 @@ function setLive(l) {
   $('ssTag').classList.toggle('off', playing);
   $('fcLine').classList.toggle('between', !playing);
   comparing = l.livePp != null;
-  if (comparing) { target.livePp = l.livePp; target.liveFcPp = l.liveFcPp; }
+  if (comparing) { target.livePp = playing ? l.livePp : l.liveFcPp; target.liveFcPp = l.liveFcPp; }
   $('cmpPp').classList.toggle('off', !comparing);
   $('card').classList.toggle('comparing', comparing);
   $('diffFc').classList.toggle('off', !comparing);
