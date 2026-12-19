@@ -9,6 +9,7 @@ public sealed class ProcessMemory : IDisposable
 {
     private const uint PROCESS_VM_READ = 0x0010, PROCESS_QUERY_INFORMATION = 0x0400;
     private const uint MEM_COMMIT = 0x1000, PAGE_GUARD = 0x100, PAGE_NOACCESS = 0x01;
+    private const uint PAGE_WRITECOMBINE = 0x400; // graphics memory: no code in it, and reading it takes over 10 seconds
 
     private readonly IntPtr handle;
     public Process Process { get; }
@@ -59,7 +60,7 @@ public sealed class ProcessMemory : IDisposable
         while (address < 0x7FFF0000 && VirtualQueryEx(handle, (IntPtr)address, out var info, (uint)Marshal.SizeOf<MEMORY_BASIC_INFORMATION>()) != 0)
         {
             long size = (long)info.RegionSize;
-            if (info.State == MEM_COMMIT && (info.Protect & (PAGE_GUARD | PAGE_NOACCESS)) == 0 && size < 256 * 1024 * 1024)
+            if (info.State == MEM_COMMIT && (info.Protect & (PAGE_GUARD | PAGE_NOACCESS | PAGE_WRITECOMBINE)) == 0 && size < 256 * 1024 * 1024)
             {
                 var region = Read((long)info.BaseAddress, (int)size);
                 if (region != null)
@@ -75,10 +76,14 @@ public sealed class ProcessMemory : IDisposable
 
     private static int find(byte[] haystack, byte[] needle, bool[] mask)
     {
+        // Jump from one match of the bytes before the first ?? to the next, much faster than byte by byte.
+        int known = Array.IndexOf(mask, false);
+        var start = needle.AsSpan(0, known < 0 ? needle.Length : known);
         for (int i = 0; i <= haystack.Length - needle.Length; i++)
         {
-            if (haystack[i] != needle[0]) continue;
-            int j = 1;
+            int next = haystack.AsSpan(i).IndexOf(start);
+            if (next < 0 || (i += next) > haystack.Length - needle.Length) return -1;
+            int j = start.Length;
             while (j < needle.Length && (!mask[j] || haystack[i + j] == needle[j])) j++;
             if (j == needle.Length) return i;
         }
