@@ -606,7 +606,7 @@ internal sealed class MainWindow : Form
         {
             null => "The pp osu! gives you today.",
             { Confirmed: true } => "⚠ Coming in osu!'s next pp update, not live yet.",
-            { Historical: true } => "⚠ How pp worked before May 2020.",
+            { Historical: true } => "⚠ How pp used to work.",
             _ => "⚠ A proposal, not osu!'s current pp.",
         };
         modeNote.ForeColor = mode == null ? muted : notLive;

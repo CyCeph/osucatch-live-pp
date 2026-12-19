@@ -35,7 +35,8 @@ def catch_version(repo, commit):
 
 matrix = []
 for id, repo, branch in re.findall(r'new\("([\w-]+)", .*?"(https://[^"]+)", "([^"]+)"', text(app / "Reworks.cs")):
-    commit = subprocess.run(["git", "ls-remote", repo, f"refs/heads/{branch}"], capture_output=True, text=True).stdout[:40]
+    ref = branch if branch.startswith("refs/") else f"refs/heads/{branch}"
+    commit = subprocess.run(["git", "ls-remote", repo, ref], capture_output=True, text=True).stdout[:40]
     # A branch that's gone: only that rework's build fails, the rest of the release goes on.
     code = catch_version(repo, commit) if repo == official and commit else commit
     key = hashlib.sha256((code + shared).encode()).hexdigest()[:12]

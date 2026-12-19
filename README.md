@@ -85,7 +85,7 @@ The overlay is see-through in OBS. Opened in a normal browser it gets a dark bac
 
 - **Live pp**: what osu! gives you today
 - **Confirmed changes**: the osu!catch changes osu! has confirmed for its next pp update, so far
-- **Other reworks**: three by trig0n (his catch rework, edge dash and visual changes), harmonic weighting (part of the confirmed changes), and osu!catch pp as it was before May 2020
+- **Other reworks**: three by trig0n (his catch rework, edge dash and visual changes), harmonic weighting (part of the confirmed changes), and osu!catch pp as it used to be: before May 2020, from May 2020 to late 2025, and from late 2025 to July 2026
 
 On the leaderboard layout it changes everything, rows included: the app works out every score in the top 100 again on your PC, and the line above the rows says which rework it is. A score that can't be calculated shows "-". Only the top plays on the results screen keep osu!'s current pp.
 

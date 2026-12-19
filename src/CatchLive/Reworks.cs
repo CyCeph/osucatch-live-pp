@@ -7,6 +7,7 @@ namespace CatchLive;
 /// <summary>
 /// An osu! fork whose catch calculator PP mode can use instead of live pp: a proposed rework, or
 /// (<paramref name="Historical"/>) pp as it used to be, or (<paramref name="Confirmed"/>) as it will be.
+/// <paramref name="Branch"/> is a branch name, or a full ref for anything else (refs/tags/...).
 /// </summary>
 public sealed record Rework(string Id, string ShortName, string Description, string Repo, string Branch, bool Historical = false, bool Confirmed = false)
 {
@@ -30,6 +31,8 @@ public static class Reworks
         new("edge-dash", "Edge dash", "trig0n's edge dash rework (unconfirmed)", "https://github.com/trig0n03/osu", "Edge-dash-rework"),
         new("visual-changes", "Visual changes", "trig0n's visual changes rework (unconfirmed)", "https://github.com/trig0n03/osu", "Visual-changes-rework"),
         new("pp-before-may2020", "Pre-May 2020", "osu!catch pp as it was before May 2020", "https://github.com/wulpine/osu", "pp-before-may2020", Historical: true),
+        new("pp-2020-2025", "2020-2025", "osu!catch pp as it was from May 2020 to late 2025", "https://github.com/ppy/osu", "refs/tags/2025.304.0", Historical: true),
+        new("pp-2025-2026", "2025-2026", "osu!catch pp as it was from late 2025 to July 2026", "https://github.com/ppy/osu", "refs/tags/2025.1029.0", Historical: true),
     ];
 
     public static Rework? Find(string id) => All.FirstOrDefault(r => r.Id == id);
