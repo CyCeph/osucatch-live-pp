@@ -242,7 +242,7 @@ internal sealed class Server(Settings settings)
         MapPp? map = null;
         ReworkMap? reworkMap = null;
         bool? wasConnected = null;
-        bool played = false;
+        bool played = false, replay = false;
         string content = ""; // the loaded map's .osu file
         int mapId = 0;
         // The rows get the same pp as everything else. Which scores and calculator the board was last made for, and the work going on.
@@ -334,6 +334,7 @@ internal sealed class Server(Settings settings)
             var hits = state.Hits;
             bool playing = (results || state.Status == OsuStatus.Playing) && hits != null;
             played = playing;
+            if (!results) replay = state.Replay; // the results screen keeps what the play was
             var live = playing ? (reworkMap != null ? reworkMap.Update(hits!.Value) : map.Update(hits!.Value)) : null;
             // Compare mode: live pp next to the rework's, so the overlay can show the difference.
             bool compare = reworkMap != null && settings.CompareLive;
@@ -359,6 +360,7 @@ internal sealed class Server(Settings settings)
                 liveFcPp = compare ? livePp?.FcPp ?? map.SsPp : (double?)null,
                 player = playing ? state.Player : null,
                 localPlayer = reader.LocalPlayer,
+                replay,
                 avatar = playing && boardOpen ? Leaderboard.Avatar(state.Player) : null,
                 playerInfo = boardOpen && (settings.ShowPlayer || settings.ShowResults) ? Leaderboard.Player(playing ? state.Player : reader.LocalPlayer) : null,
                 score = playing ? state.Score : 0,

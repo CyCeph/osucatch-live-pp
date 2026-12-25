@@ -15,7 +15,8 @@ public record GameState(
     int Combo,
     string Player,
     int Score,
-    bool NoPp);
+    bool NoPp,
+    bool Replay);
 
 /// <summary>
 /// Reads osu!stable's game state from its memory. Read-only: nothing in osu! is written or hooked.
@@ -24,7 +25,7 @@ public record GameState(
 public sealed class StableReader : IDisposable
 {
     private ProcessMemory? memory;
-    private long baseSig, statusSig, playTimeSig, menuModsSig, rulesetsSig;
+    private long baseSig, statusSig, playTimeSig, menuModsSig, rulesetsSig, replaySig;
     private long lastSearch;
     private string? songsFolder;
 
@@ -44,7 +45,7 @@ public sealed class StableReader : IDisposable
         memory = new ProcessMemory(process);
         baseSig = memory.Scan("F8 01 74 04 83 65");
         statusSig = memory.Scan("48 83 F8 04 73 1E");
-        playTimeSig = menuModsSig = lastSearch = 0;
+        playTimeSig = menuModsSig = replaySig = lastSearch = 0;
         findLate();
         rulesetsSig = memory.Scan("7D 15 A1 ?? ?? ?? ?? 85 C0");
         songsFolder = findSongsFolder(process);
@@ -53,12 +54,14 @@ public sealed class StableReader : IDisposable
         return true;
     }
 
-    /// <summary>The clock and song select's mods can turn up later than the rest: look again every 5 seconds until both are there.</summary>
+    /// <summary>The clock, song select's mods and the replay switch can turn up later than the rest: look again every 5 seconds until they're all there.</summary>
     private void findLate()
     {
-        if (playTimeSig != 0 && menuModsSig != 0 || lastSearch != 0 && Environment.TickCount64 - lastSearch < 5000) return;
+        if (playTimeSig != 0 && menuModsSig != 0 && replaySig != 0 || lastSearch != 0 && Environment.TickCount64 - lastSearch < 5000) return;
         if (playTimeSig == 0) playTimeSig = memory!.Scan("5E 5F 5D C3 A1 ?? ?? ?? ?? 89 ?? 04");
         if (menuModsSig == 0) menuModsSig = memory!.Scan("C8 FF ?? ?? ?? ?? ?? 81 0D ?? ?? ?? ?? 00 08 00 00");
+        // Where osu! turns replay mode on or off.
+        if (replaySig == 0) replaySig = memory!.Scan("C6 05 ?? ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 00 75 0E 33 D2 89 15");
         lastSearch = Environment.TickCount64;
     }
 
@@ -110,7 +113,9 @@ public sealed class StableReader : IDisposable
             }
         }
 
-        return new GameState(status, playTime, id, md5, osuFile, mods, hits, combo, player, points, noPp);
+        bool replay = replaySig != 0 && m.Read(m.Ptr(replaySig + 0x9), 1) is [1];
+
+        return new GameState(status, playTime, id, md5, osuFile, mods, hits, combo, player, points, noPp, replay);
     }
 
     /// <summary>osu!'s Songs folder: BeatmapDirectory from the user's osu!.*.cfg, else Songs next to osu!.exe.</summary>

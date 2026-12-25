@@ -95,6 +95,7 @@
   #rows { position: relative; overflow: hidden; }
   #outside { position: absolute; left: 0; text-align: center; opacity: 0; transition: opacity 0.2s; }
   #outside.on { opacity: 1; }
+  .row.gone { display: none; }
   .row {
     position: absolute; left: 0; top: 0; width: 100%; height: 68px;
     display: grid; grid-template-columns: 42px 52px 1fr; column-gap: 7px; align-items: center;
@@ -304,18 +305,17 @@ function layout(jump) {
   setText($('caption'), (!full ? `All ${board.scores.length} scores, sorted by ${sortBy}` : sortBy === 'score' ? 'Top 100 by score' : 'Top 100 by score, sorted by pp') + (about.length ? ` (${about.join(', ')})` : ''));
   fitText($('caption'), 15, 322);
 
-  // A replay of a score that's already on the board would be there twice. Your own replays look like any play of yours.
-  const onlyBoard = playing && hideReplay && !!live.player && !!live.localPlayer && !same(live.player, live.localPlayer);
-  const mineShown = playing && !onlyBoard;
-  if (mineShown && !me) { me = makeRow('me'); jump = true; }
-  if (!mineShown && me) { me.el.remove(); me = null; jump = true; }
+  // A replay of a score that's already on the board would be there twice, so the old one can go. Spectating counts too: the player isn't you.
+  const hideOld = playing && hideReplay && !!live.player && (live.replay || !!live.localPlayer && !same(live.player, live.localPlayer));
+  if (playing && !me) { me = makeRow('me'); jump = true; }
+  if (!playing && me) { me.el.remove(); me = null; jump = true; }
   const player = live.player || live.localPlayer || '';
 
-  const list = board.scores.map(s => ({ row: rows.get(s.id), value: value(s), old: mineShown && same(s.username, player) }));
+  let list = board.scores.map(s => ({ row: rows.get(s.id), value: value(s), old: playing && same(s.username, player) }));
+  for (const x of list) x.row.el.classList.toggle('gone', hideOld && x.old);
+  if (hideOld) list = list.filter(x => !x.old);
   let outside = false, mine = 0;
-  if (onlyBoard) mine = Math.max(0, board.scores.findIndex(s => same(s.username, player)));
-  board.scores.forEach((s, i) => list[i].row.el.classList.toggle('me', onlyBoard && same(s.username, player)));
-  if (mineShown) {
+  if (playing) {
     // The place to take: above the first score this play beats, not counting the player's own old one.
     const mineValue = value({ pp: live.rankPp, score: live.score });
     mine = list.findIndex(x => !x.old && x.value < mineValue);

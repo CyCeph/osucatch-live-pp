@@ -29,7 +29,7 @@ public sealed class Settings
     public string LeaderboardSort { get; set; } = "pp";
     /// <summary>Fade the leaderboard layout out between plays, instead of keeping it up in song select and the menu.</summary>
     public bool LeaderboardFade { get; set; } = true;
-    /// <summary>While watching someone else's play, only the map's own scores on the leaderboard, with theirs marked.</summary>
+    /// <summary>In replays and when spectating, the player only once on the leaderboard: the climbing row, without the score they already have there.</summary>
     public bool HideReplayRow { get; set; }
     /// <summary>The player's picture, flag and ranks above the leaderboard.</summary>
     public bool ShowPlayer { get; set; } = true;
