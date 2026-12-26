@@ -206,7 +206,9 @@ function setMap(m) {
   diff.textContent = `[${m.version}]`;
   name.append(diff);
   $('title').replaceChildren(name);
-  $('mods').textContent = m.mods === 'NM' ? '' : m.mods;
+  // Lazer lets players choose the speed; it's shown when it isn't the mod's usual one.
+  const usual = /DT/.test(m.mods) ? 1.5 : /HT/.test(m.mods) ? 0.75 : 1, rate = m.rate ?? usual;
+  $('mods').textContent = (m.mods === 'NM' ? '' : m.mods) + (Math.abs(rate - usual) > 0.001 ? ` ${+rate.toFixed(2)}x` : '');
   scrollTitle();
   showLabel();
   const d = graphPath(m.strains);

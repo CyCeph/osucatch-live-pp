@@ -1,6 +1,6 @@
 # Setting up osu!catch Live PP, step by step
 
-This takes about five minutes. You need Windows, osu!stable and OBS (or another streaming app with a browser source).
+This takes about five minutes. You need Windows, osu! (stable or lazer) and OBS (or another streaming app with a browser source).
 
 ## 1. Download it
 
@@ -77,7 +77,7 @@ Your settings are saved and come back the next time you start the app.
 ## Something's not working
 
 **The window keeps saying "Waiting for osu!...".**
-Make sure osu!stable (not lazer) is running. If you start osu! as administrator, right-click the app and choose **Run as administrator** too.
+Make sure osu! is running. If you start osu! as administrator, right-click the app and choose **Run as administrator** too.
 
 **The overlay is empty in OBS.**
 - Is the app running and saying "Connected"?

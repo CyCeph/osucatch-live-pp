@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using CatchLive.Stable;
+using osu.Game.Scoring.Legacy;
 
 namespace CatchLive;
 
@@ -236,13 +237,13 @@ internal sealed class Server(Settings settings)
 
     private async Task gameLoop()
     {
-        using var reader = new StableReader();
+        using var reader = new OsuReader();
         string? mapKey = null;
         Task<(MapPp Live, ReworkMap? Rework, string? ReworkError, string Content)>? loading = null;
         MapPp? map = null;
         ReworkMap? reworkMap = null;
         bool? wasConnected = null;
-        bool played = false, replay = false;
+        bool played = false, replay = false, unknownMods = false;
         string content = ""; // the loaded map's .osu file
         int mapId = 0;
         // The rows get the same pp as everything else. Which scores and calculator the board was last made for, and the work going on.
@@ -276,8 +277,10 @@ internal sealed class Server(Settings settings)
             // The results screen's own counts are the real result: a replay can play back a droplet or two
             // differently from the score it belongs to. Opening someone's score from song select isn't a play.
             bool results = state.Status == OsuStatus.Results;
+            var mods = ScoreMod.ForPp(state.Mods);
+            string modKey = ScoreMod.Key(mods), key = $"{state.Md5}|{string.Join(' ', mods.Select(m => m.Acronym + m.Settings))}";
             if (results && !played) return;
-            if (results && (map == null || state.Hits?.JudgedComboObjects != map.Full.MaxCombo || $"{state.Md5}|{StableReader.ModKey(state.Mods)}" != mapKey))
+            if (results && (map == null || state.Hits?.JudgedComboObjects != map.Full.MaxCombo || key != mapKey))
             {
                 // Not readable (yet): keep the last numbers from the play.
                 if (lastLive?.Replace("\"ended\":false", "\"ended\":true") is { } final && final != lastLive)
@@ -290,21 +293,22 @@ internal sealed class Server(Settings settings)
             bool boardOpen = !boardClients.IsEmpty;
             if (!results) Leaderboard.Step(state, boardOpen);
 
-            string modKey = StableReader.ModKey(state.Mods);
-            string key = $"{state.Md5}|{modKey}";
             if ((key != mapKey || reload) && state.OsuFile != null && File.Exists(state.OsuFile))
             {
                 mapKey = key;
                 reload = false;
                 string file = osuFile = state.OsuFile;
                 var calculator = rework;
+                // New mods in lazer that aren't known here give no pp, so the numbers are the map's without them.
+                var known = mods.Where(ScoreMod.IsKnown).ToArray();
+                unknownMods = known.Length < mods.Length;
                 loading = Task.Run(() =>
                 {
                     string text = File.ReadAllText(file);
-                    var live = new MapPp(text, MapPp.ParseMods(modKey));
+                    var live = ScoreMod.ArePlain(known) ? new MapPp(text, MapPp.ParseMods(ScoreMod.Key(known))) : (MapPp)RowPp.Load(typeof(MapPp), text, known);
                     if (calculator == null) return (live, (ReworkMap?)null, (string?)null, text);
                     // A rework that can't calculate this map falls back to live pp, with a note.
-                    try { return (live, calculator.Load(text, modKey), null, text); }
+                    try { return (live, calculator.Load(text, known), null, text); }
                     catch (Exception e) { return (live, null, e.Message, text); }
                 });
             }
@@ -314,7 +318,7 @@ internal sealed class Server(Settings settings)
                 {
                     (map, reworkMap, string? reworkError, content) = loading.Result;
                     mapId = state.BeatmapId;
-                    publishMap(map, reworkMap, reworkError != null, modKey, state.BeatmapId);
+                    publishMap(map, reworkMap, reworkError != null, mods, state.BeatmapId);
                     Map = new MapLine($"{map.Artist} - {map.Title} [{map.Version}]", modKey == "NM" ? "" : "+" + modKey, reworkMap?.Stars ?? map.Full.StarRating);
                     MapProblem = reworkError != null ? $"The rework can't calculate this map ({reworkError}); showing live pp." : null;
                 }
@@ -330,6 +334,8 @@ internal sealed class Server(Settings settings)
             setSetup(true, map != null);
             if (map == null) return;
             if (loading == null) stepBoard();
+            // Only ranked maps give pp, and lazer has mods and settings that never do.
+            bool noPp = state.NoPp || unknownMods || map.Mods.Any(m => !m.Ranked);
 
             var hits = state.Hits;
             bool playing = (results || state.Status == OsuStatus.Playing) && hits != null;
@@ -363,15 +369,22 @@ internal sealed class Server(Settings settings)
                 replay,
                 avatar = playing && boardOpen ? Leaderboard.Avatar(state.Player) : null,
                 playerInfo = boardOpen && (settings.ShowPlayer || settings.ShowResults) ? Leaderboard.Player(playing ? state.Player : reader.LocalPlayer) : null,
-                score = playing ? state.Score : 0,
+                score = playing ? state.Lazer ? classic(state.Score, map) : state.Score : 0,
                 topPlays = results && boardOpen && settings.ShowResults && Leaderboard.Player(state.Player) is { } info
-                    ? TopPlays.For(info.Plays, state.BeatmapId, (livePp ?? live)?.Pp ?? 0, state.NoPp) : null,
-                silver = (state.Mods & (8 | 1024)) != 0,
-                // Only ranked maps give pp; the overlays say so when this one doesn't.
-                noPp = state.NoPp,
+                    ? TopPlays.For(info.Plays, state.BeatmapId, (livePp ?? live)?.Pp ?? 0, noPp) : null,
+                silver = state.Mods.Any(m => m.Acronym is "HD" or "FL"),
+                noPp, // the overlays say so
+                mapNoPp = state.NoPp, // nobody gets pp here; otherwise it's only this play's mods
                 rankPp = live?.Pp ?? 0, // what the leaderboard places the play by
             });
         }
+
+        // Lazer counts score up to about a million. The leaderboard has osu!'s classic scores, so this is osu!'s own conversion to those.
+        static long classic(int score, MapPp map) => new osu.Game.Scoring.ScoreInfo(ruleset: new osu.Game.Rulesets.Catch.CatchRuleset().RulesetInfo)
+        {
+            TotalScore = score,
+            MaximumStatistics = { [osu.Game.Rulesets.Scoring.HitResult.Great] = map.TotalFruits },
+        }.GetDisplayScore(osu.Game.Rulesets.Scoring.ScoringMode.Classic);
 
         void stepBoard()
         {
@@ -412,7 +425,7 @@ internal sealed class Server(Settings settings)
         broadcast(lastBoard);
     }
 
-    private void publishMap(MapPp map, ReworkMap? reworkMap, bool reworkFailed, string modKey, int beatmapId)
+    private void publishMap(MapPp map, ReworkMap? reworkMap, bool reworkFailed, ScoreMod[] mods, int beatmapId)
     {
         lastMap = JsonSerializer.Serialize(new
         {
@@ -422,7 +435,9 @@ internal sealed class Server(Settings settings)
             map.Title,
             map.Version,
             map.Creator,
-            mods = modKey,
+            mods = ScoreMod.Key(mods),
+            modList = mods.Select(m => m.Acronym),
+            rate = osu.Game.Utils.ModUtils.CalculateRateWithMods(map.Mods), // how fast the song plays: 1.5 with DT
             stars = reworkMap?.Stars ?? map.Full.StarRating,
             ssPp = reworkMap?.SsPp ?? map.SsPp,
             // Shown on the overlay whenever the numbers aren't live pp, so nobody mistakes them for it.

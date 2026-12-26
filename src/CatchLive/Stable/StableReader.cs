@@ -10,13 +10,14 @@ public record GameState(
     int BeatmapId,
     string? Md5,
     string? OsuFile,
-    int Mods,
+    ScoreMod[] Mods,
     Hits? Hits,
     int Combo,
     string Player,
     int Score,
     bool NoPp,
-    bool Replay);
+    bool Replay,
+    bool Lazer = false);
 
 /// <summary>
 /// Reads osu!stable's game state from its memory. Read-only: nothing in osu! is written or hooked.
@@ -35,11 +36,11 @@ public sealed class StableReader : IDisposable
     public bool Connected => memory is { HasExited: false } && baseSig != 0;
 
     /// <summary>Attaches to a running osu! if not attached yet. Returns false while osu! isn't running.</summary>
-    public bool TryAttach()
+    public bool TryAttach(Func<Process?> find)
     {
         if (Connected) { findLate(); return true; }
         Dispose();
-        var process = Process.GetProcessesByName("osu!").FirstOrDefault();
+        var process = find();
         if (process == null) return false;
 
         memory = new ProcessMemory(process);
@@ -65,9 +66,9 @@ public sealed class StableReader : IDisposable
         lastSearch = Environment.TickCount64;
     }
 
-    public GameState? Read()
+    public GameState? Read(Func<Process?> find)
     {
-        if (!TryAttach()) return null;
+        if (!TryAttach(find)) return null;
         var m = memory!;
 
         var status = (OsuStatus)(m.Int(m.Ptr(statusSig - 0x4)) ?? -1);
@@ -115,7 +116,7 @@ public sealed class StableReader : IDisposable
 
         bool replay = replaySig != 0 && m.Read(m.Ptr(replaySig + 0x9), 1) is [1];
 
-        return new GameState(status, playTime, id, md5, osuFile, mods, hits, combo, player, points, noPp, replay);
+        return new GameState(status, playTime, id, md5, osuFile, ModList(mods), hits, combo, player, points, noPp, replay);
     }
 
     /// <summary>osu!'s Songs folder: BeatmapDirectory from the user's osu!.*.cfg, else Songs next to osu!.exe.</summary>
@@ -140,18 +141,9 @@ public sealed class StableReader : IDisposable
         return songs ?? Path.Combine(dir, "Songs");
     }
 
-    /// <summary>osu!stable's mod bits as a mod key (HDHRDT); NC counts as DT, and mods that don't change pp are left out.</summary>
-    public static string ModKey(int bits)
-    {
-        var key = "";
-        if ((bits & 8) != 0) key += "HD";
-        if ((bits & 2) != 0) key += "EZ";
-        if ((bits & 16) != 0) key += "HR";
-        if ((bits & (64 | 512)) != 0) key += "DT";
-        if ((bits & 256) != 0) key += "HT";
-        if ((bits & 1024) != 0) key += "FL";
-        return key == "" ? "NM" : key;
-    }
+    /// <summary>The mods in osu!stable's mod bits; NC counts as DT, and mods that don't change pp are left out.</summary>
+    public static ScoreMod[] ModList(int bits) =>
+        [.. new[] { (8, "HD"), (2, "EZ"), (16, "HR"), (64 | 512, "DT"), (256, "HT"), (1024, "FL") }.Where(m => (bits & m.Item1) != 0).Select(m => new ScoreMod(m.Item2, null))];
 
     public void Dispose()
     {

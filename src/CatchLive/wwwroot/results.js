@@ -37,7 +37,7 @@ const results = (() => {
   function fill(l) {
     setText(q('h1'), map.title);
     setText(q('.sub2'), `${map.artist}  [${map.version}]${map.creator ? `  mapped by ${map.creator}` : ''}`);
-    const mods = map.mods === 'NM' ? [] : map.mods.match(/../g);
+    const mods = map.modList ?? [];
     showMods(chips, mods);
     q('.mods').style.display = mods.length ? '' : 'none';
     setText(q('.stars'), `★ ${map.stars.toFixed(2)}`);
@@ -63,7 +63,7 @@ const results = (() => {
     const replay = old && old.score === l.score;
     const notes = [];
     if (map.rework && !map.reworkFailed) notes.push(['', `${map.reworkKind ?? 'proposed'}: ${map.rework}`]);
-    if (l.noPp) notes.push(['', 'if this map were ranked']);
+    if (l.noPp) notes.push(['', l.mapNoPp === false ? 'if these mods were ranked' : 'if this map were ranked']);
     if (l.misses > 0 && l.fcPp) notes.push([`${pp(l.fcPp)}pp`, 'with a full combo']);
     else if (map.ssPp - l.pp >= 0.5) notes.push([`${pp(map.ssPp)}pp`, 'for an SS']);
     if (old?.pp != null && !replay && !l.noPp && l.rankPp - old.pp >= 0.5) notes.push([`+${pp(l.rankPp - old.pp)}pp`, `over ${same(name, l.localPlayer) ? 'your' : 'their'} best on this map`, 'best']);

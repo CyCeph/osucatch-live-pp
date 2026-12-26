@@ -11,7 +11,7 @@
 - **Stars, accuracy, misses and combo**, updated live
 - **A live leaderboard layout** for videos and streams: your play climbs the map's top 100 as you go
 
-Free and open source, for Windows and osu!stable. It only reads osu!'s memory, like tosu does, and never changes the game.
+Free and open source, for Windows, osu!stable and osu!lazer. It only reads osu!'s memory, like tosu does, and never changes the game.
 
 ## Get started
 
@@ -103,11 +103,11 @@ When a new version is out, a coloured bar appears at the top of the app window, 
 
 **Does it send anything anywhere?** It checks GitHub for updates. While the leaderboard layout is open, or when you click Refresh scores, it asks track.cyceph.xyz for the selected map's scores, and sends the player's name to look up their avatar, country and ranks, with the pictures coming from osu!. Nothing else leaves your PC.
 
-**The window says "Waiting for osu!...".** Make sure osu!stable is running. If you run osu! as administrator, run this app as administrator too.
+**The window says "Waiting for osu!...".** Make sure osu! is running. If you run osu! as administrator, run this app as administrator too.
 
 **The overlay is blank in OBS.** Check the app is running and the Browser Source URL matches the one on the app's tab. If you changed the port, restart the app.
 
-**Does it work on osu!lazer?** Not yet; osu!stable only for now.
+**Does it work on osu!lazer?** Yes, both osu!stable and osu!lazer, including custom speeds like DT at 1.2x. With both open, it follows the one you used last. A big lazer update can break it until this app is updated too.
 
 **Something else?** [Open an issue](https://github.com/CyCeph/osucatch-live-pp/issues).
 

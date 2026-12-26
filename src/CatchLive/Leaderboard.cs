@@ -51,7 +51,25 @@ public record BoardScore(long Id, string Username, string AvatarUrl, string Grad
 }
 
 /// <summary>A mod with its settings (custom speeds and so on) as JSON, or null when it has none.</summary>
-public record ScoreMod(string Acronym, string? Settings);
+public record ScoreMod(string Acronym, string? Settings)
+{
+    private static readonly string[] plain = ["HD", "EZ", "HR", "DT", "HT", "FL"];
+
+    /// <summary>The mods that change pp, in the usual order; NC counts as DT and DC as HT.</summary>
+    public static ScoreMod[] ForPp(IEnumerable<ScoreMod> mods) =>
+        [.. mods.Where(m => m.Acronym is not ("CL" or "SD" or "PF" or "NF" or "AC" or "MU" or "NS"))
+            .Select(m => m with { Acronym = m.Acronym switch { "NC" => "DT", "DC" => "HT", var a => a } })
+            .OrderBy(m => Array.IndexOf(plain, m.Acronym) is >= 0 and var i ? i : plain.Length).ThenBy(m => m.Acronym)];
+
+    /// <summary>A mod key like HDHRDT, NM for none. Settings aren't in it.</summary>
+    public static string Key(ScoreMod[] mods) => mods.Length == 0 ? "NM" : string.Concat(mods.Select(m => m.Acronym));
+
+    /// <summary>Whether this app's copy of osu! has the mod. Lazer can have newer ones, like Rotten Fruits.</summary>
+    public static bool IsKnown(ScoreMod mod) => new osu.Game.Rulesets.Catch.CatchRuleset().CreateModFromAcronym(mod.Acronym) != null;
+
+    /// <summary>Whether <see cref="Key"/> says everything: only osu!stable's mods, without settings.</summary>
+    public static bool ArePlain(ScoreMod[] mods) => mods.All(m => m.Settings == null && plain.Contains(m.Acronym));
+}
 
 public record Board(int BeatmapId, DateTime FetchedAt, BoardScore[] Scores);
 

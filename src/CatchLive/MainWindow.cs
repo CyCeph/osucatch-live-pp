@@ -350,7 +350,7 @@ internal sealed class MainWindow : Form
         bool stopped = server.Problem != null && !server.OsuFound;
         state.Text = busy ?? (stopped ? "Not running" : server.OsuFound ? "Connected" : "Waiting for osu!");
         // While the setup steps show, they say what to do next.
-        mapName.Text = stopped ? "" : map?.Name ?? (!seenInObs && server.Problem == null ? "" : server.OsuFound ? "Pick any catch map in osu!." : "Start osu!stable (not lazer).");
+        mapName.Text = stopped ? "" : map?.Name ?? (!seenInObs && server.Problem == null ? "" : server.OsuFound ? "Pick any catch map in osu!." : "Start osu!.");
         mapName.ForeColor = map != null ? text : muted;
         mapStars.Text = map == null ? "" : $"{map.Mods} {map.Stars:F2}★".Trim();
         tip.SetToolTip(mapName, map?.Name);
@@ -388,7 +388,7 @@ internal sealed class MainWindow : Form
         const string addToObs = "Pick a tab below, PP card or Leaderboard, and add its link to OBS.";
         (bool Done, string Text)[] steps =
         [
-            (server.OsuFound, server.OsuFound ? "osu! is running" : "Start osu! (osu!stable, not lazer)."),
+            (server.OsuFound, server.OsuFound ? "osu! is running" : "Start osu! (stable or lazer)."),
             (server.MapLoaded, server.MapLoaded ? "A map is selected" : "Pick any catch map in osu!."),
             (false, server.BrowserOverlays > 0 ? "Open in a browser, but not in OBS yet. " + addToObs : addToObs),
         ];

@@ -301,7 +301,7 @@ function layout(jump) {
   if (!visible && !live?.ended) return;
 
   const full = board.scores.length >= 100;
-  const about = [map.rework && !map.reworkFailed && map.rework, live.noPp && 'pp if ranked'].filter(Boolean); // whose pp the rows have
+  const about = [map.rework && !map.reworkFailed && map.rework, live.mapNoPp && 'pp if ranked'].filter(Boolean); // whose pp the rows have
   setText($('caption'), (!full ? `All ${board.scores.length} scores, sorted by ${sortBy}` : sortBy === 'score' ? 'Top 100 by score' : 'Top 100 by score, sorted by pp') + (about.length ? ` (${about.join(', ')})` : ''));
   fitText($('caption'), 15, 322);
 
@@ -324,7 +324,7 @@ function layout(jump) {
     outside = full && !list.slice(mine).some(x => !x.old && x.value >= 0);
     if (outside) mine = list.length;
     fill(me, { username: player, score: live.score, combo: live.maxCombo, misses: live.misses, accuracy: live.accuracy / 100, grade: liveGrade(live), avatarUrl: live.avatar,
-      mods: map.mods === 'NM' ? [] : map.mods.match(/../g) });
+      mods: map.modList ?? [] });
     list.splice(mine, 0, { row: me, value: mineValue });
   }
 
@@ -384,13 +384,13 @@ function showExtras() {
   setText($('infoArtist'), map.artist);
   setText($('infoMapper'), map.creator ? `mapped by ${map.creator}` : '');
   setText($('infoDiff'), map.version);
-  showMods(infoMods, map.mods === 'NM' ? [] : map.mods.match(/../g));
+  showMods(infoMods, map.modList ?? []);
   setText($('comboNow'), String(live.combo ?? 0));
   setText($('comboMap'), String(map.maxCombo));
   setText($('comboBest'), live.status === 'Playing' ? `(${live.maxCombo})` : '');
   // From the first object to the last, in real seconds: DT maps go by faster.
   const length = Math.max(1, map.lastObjectTime - map.firstObjectTime), played = Math.max(0, Math.min(length, (live.time ?? 0) - map.firstObjectTime));
-  const second = /DT|NC/.test(map.mods) ? 1500 : /HT|DC/.test(map.mods) ? 750 : 1000;
+  const second = 1000 * (map.rate ?? 1);
   const clock = ms => [Math.floor(ms / second / 60), Math.floor(ms / second % 60)].map(n => String(n).padStart(2, '0')).join(':');
   $('timeDone').setAttribute('stroke-dasharray', `${(played / length * 100).toFixed(1)} 100`);
   $('timeFill').style.width = `${(played / length * 100).toFixed(1)}%`;
@@ -429,7 +429,7 @@ requestAnimationFrame(tick);
 
 // A map that isn't ranked gives nobody pp, so there the only fair order is by score.
 function updateSort() {
-  const next = live?.noPp ? 'score' : sortSetting;
+  const next = live?.mapNoPp ? 'score' : sortSetting;
   if (next === sortBy) return;
   sortBy = next;
   setBoard(board);
@@ -508,7 +508,7 @@ function demoBoard() {
 // Without osu! there's no map, so after a moment it makes one up.
 if (demo) setTimeout(() => {
   if (map) return;
-  map = { type: 'map', beatmapId: -1, artist: 'Artist', title: 'Song title', version: 'Difficulty', creator: 'Mapper', mods: 'HR', stars: 7.5, ssPp: 700, maxCombo: 1500,
+  map = { type: 'map', beatmapId: -1, artist: 'Artist', title: 'Song title', version: 'Difficulty', creator: 'Mapper', mods: 'HR', modList: ['HR'], stars: 7.5, ssPp: 700, maxCombo: 1500,
     firstObjectTime: 0, lastObjectTime: 120000, sectionMs: 400, strains: Array.from({ length: 300 }, (_, i) => 0.5 + 0.3 * Math.sin(i / 9) + 0.2 * Math.sin(i / 2.3)) };
   card.contentWindow.setMap?.(map);
 }, 2000);

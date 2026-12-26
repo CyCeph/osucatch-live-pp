@@ -132,9 +132,14 @@ public sealed class ReworkCalculator
         update = entry.GetMethod("Update")!;
     }
 
-    public ReworkMap Load(string osuContent, string modKey)
+    public ReworkMap Load(string osuContent, string modKey) => load(invoke(create, osuContent, modKey));
+
+    /// <summary>With lazer's mods and settings too.</summary>
+    public ReworkMap Load(string osuContent, ScoreMod[] mods) =>
+        ScoreMod.ArePlain(mods) ? Load(osuContent, ScoreMod.Key(mods)) : load(RowPp.Load(MapType, osuContent, mods));
+
+    private ReworkMap load(object map)
     {
-        object map = invoke(create, osuContent, modKey);
         var i = (double[])invoke(info, map);
         return new ReworkMap(this, map, i[0], i[1]);
     }

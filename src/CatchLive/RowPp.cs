@@ -39,7 +39,7 @@ internal sealed class RowPp(string osuContent, ReworkCalculator? rework)
             if (!maps.TryGetValue(key, out object? map))
             {
                 maps[key] = null; // stays so if it fails, so it isn't tried for every score
-                maps[key] = map = load(mods);
+                maps[key] = map = Load(mapType, osuContent, mods);
             }
             if (map == null) return null;
             dynamic m = map;
@@ -57,7 +57,8 @@ internal sealed class RowPp(string osuContent, ReworkCalculator? rework)
         catch { return null; }
     }
 
-    private object load(ScoreMod[] mods)
+    /// <summary>A map with any mods and settings, for either <see cref="MapPp"/>.</summary>
+    public static object Load(Type mapType, string osuContent, ScoreMod[] mods)
     {
         var constructor = mapType.GetConstructors()[0];
         var modType = constructor.GetParameters()[1].ParameterType.GetElementType()!;
