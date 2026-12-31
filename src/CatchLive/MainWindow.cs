@@ -91,7 +91,6 @@ internal sealed class MainWindow : Form
     private TableLayoutPanel cardPage()
     {
         var page = column();
-        page.Controls.Add(hint("Your live pp in a small card. For the top 100 too, use Leaderboard."));
         page.Controls.Add(obsSource("", 470, 200));
 
         page.Controls.Add(heading("Style"));
@@ -146,16 +145,16 @@ internal sealed class MainWindow : Form
     private TableLayoutPanel boardPage()
     {
         var page = column();
-        page.Controls.Add(hint("The map's top 100 and the pp card in one. The only link you need."));
+        page.Controls.Add(hint("Includes the pp card, so OBS only needs this one."));
         page.Controls.Add(obsSource("leaderboard", 1920, 1080));
 
         var group = new Group();
-        group.Add(setting("Layout", "Choose what's on screen, move it and style it.", button("Edit layout", () => open($"http://localhost:{server.Port}/leaderboard?edit"))));
+        group.Add(setting("Layout", null, button("Edit layout", () => open($"http://localhost:{server.Port}/leaderboard?edit"))));
         group.Add(toggle("Fade out between plays", () => settings.LeaderboardFade, v => settings.LeaderboardFade = v));
         group.Add(toggle("Hide the player's existing score in replays", () => settings.HideReplayRow, v => settings.HideReplayRow = v));
         var results = toggle("Results screen after a play", () => settings.ShowResults, v => settings.ShowResults = v);
         (results.Bare, results.MinimumSize) = (true, Size.Empty);
-        var resultsRow = setting(results.Text, "Covers osu!'s own.", button("Preview results", () => open($"http://localhost:{server.Port}/leaderboard?results")), results);
+        var resultsRow = setting(results.Text, null, button("Preview results", () => open($"http://localhost:{server.Port}/leaderboard?results")), results);
         // Its name switches it too, as on the rows without a button.
         foreach (Control words in resultsRow.Controls[0].Controls) words.Click += (_, _) => results.Checked = !results.Checked;
         group.Add(resultsRow);
@@ -198,9 +197,9 @@ internal sealed class MainWindow : Form
             keyButton.Text = hasKey ? "Change osu! key" : "Add osu! key";
             note.Text = settings.LeaderboardMods switch
             {
-                "play" => "In song select, the mods you've picked there. Scores with exactly those mods.",
-                "chosen" => "Scores with exactly these mods. None ticked is scores without mods.",
-                _ => hasKey ? "" : "Picking mods needs your own osu! key: free, and set up once.",
+                "chosen" => "Tick none for scores without mods.",
+                "all" when !hasKey => "Picking mods needs your own free osu! key.",
+                _ => "",
             };
             note.Visible = note.Text != "";
             fit();
@@ -246,7 +245,6 @@ internal sealed class MainWindow : Form
     private TableLayoutPanel settingsPage()
     {
         var page = column();
-        page.Controls.Add(hint("The look of both overlays, except where the layout editor gives a part its own."));
         page.Controls.Add(sample);
 
         var swatch = new PushButton { Text = "Change", Fill = ColorTranslator.FromHtml(settings.Accent), AccessibleName = "Accent colour", MinimumSize = new Size(90, 0) };
@@ -312,7 +310,7 @@ internal sealed class MainWindow : Form
         top.Controls.Add(here);
         box.Add(top);
 
-        var how = hint("In OBS: Sources, +, Browser. Paste this link as the URL:", width: RowWidth);
+        var how = hint("Sources, +, Browser. Paste this as the URL:", width: RowWidth);
         box.Add(how, join: true);
 
         var link = wide(RowWidth, 3);
@@ -336,9 +334,9 @@ internal sealed class MainWindow : Form
         box.Add(link, join: true);
 
         var size = row();
-        size.Controls.Add(label("Then set Width to"));
+        size.Controls.Add(label("Width"));
         size.Controls.Add(new BoldLabel { Text = $"{width}", AutoSize = true, Margin = Padding.Empty });
-        size.Controls.Add(label("and Height to"));
+        size.Controls.Add(label("Height"));
         size.Controls.Add(new BoldLabel { Text = $"{height}", AutoSize = true, Margin = Padding.Empty });
         foreach (Control c in size.Controls) if (c is not BoldLabel) (c.ForeColor, c.Margin) = (muted, new Padding(c == size.Controls[0] ? 0 : 5, 0, 5, 0));
         box.Add(size, join: true);
@@ -447,7 +445,7 @@ internal sealed class MainWindow : Form
         foreach (var (label, leaderboard) in obsStates)
         {
             bool open = server.InObs(leaderboard);
-            (label.Text, label.ForeColor) = open ? ("● Open in OBS", good) : ("Not open in OBS", muted);
+            (label.Text, label.ForeColor) = open ? ("● Open in OBS", good) : ("", muted);
         }
         // Set here rather than once: Windows Forms doesn't rescale it when the window changes screens.
         updateButton.Font = new Font(Font, FontStyle.Bold);
@@ -594,7 +592,7 @@ internal sealed class MainWindow : Form
         box.Controls.Add(name);
         void add(Func<Rework?> rework, Action click)
         {
-            var b = new ChoiceButton { Size = new Size(SideInner, 50), Margin = new Padding(0, 0, 0, 2) };
+            var b = new ChoiceButton { MinimumSize = new Size(SideInner, 0), Margin = new Padding(0, 0, 0, 2) };
             b.Click += (_, _) => click();
             modeButtons.Add((b, rework));
             box.Controls.Add(b);
@@ -672,15 +670,15 @@ internal sealed class MainWindow : Form
             var rework = get();
             bool on = other ? rework != null : rework == mode, missing = rework != null && !Reworks.IsDownloaded(rework);
             b.Chosen = on;
-            b.Text = rework?.ShortName ?? (other ? "Other reworks" : "Live pp");
             b.Extra = missing ? "Download" : "";
             b.Note = rework switch
             {
-                null => other ? "Proposed changes and old pp" : "The pp osu! gives you today",
-                { Confirmed: true } => "Coming to osu!, not live yet",
+                null => "",
+                { Confirmed: true } => "Not live yet",
                 { Historical: true } => "How pp used to work",
                 _ => "A proposal, not osu!'s pp",
             };
+            b.Text = rework?.ShortName ?? (other ? "Other reworks" : "Live pp"); // after the note: this is what makes it measure its height again
             b.NoteColour = on && rework != null ? notLive : muted;
             b.AccessibleName = b.Text + (on ? ", selected" : missing ? ", needs a download" : "");
             b.AccessibleDescription = b.Note;

@@ -219,6 +219,7 @@ internal sealed class Field : Control
         Box.GotFocus += (_, _) => Invalidate();
         Box.LostFocus += (_, _) => Invalidate();
         Box.SizeChanged += (_, _) => PerformLayout(); // its height follows the font, which it gets later
+        VisibleChanged += (_, _) => PerformLayout(); // on a tab that wasn't open yet, that's not until it shows
         Layout += (_, _) => Box.SetBounds(LogicalToDeviceUnits(9), (Height - Box.Height) / 2, Width - LogicalToDeviceUnits(18), Box.Height);
     }
 
@@ -297,7 +298,8 @@ internal sealed class ChoiceButton : PushButton
     public string Note = "", Extra = "";
     public Color NoteColour = Ui.muted;
 
-    public ChoiceButton() => AutoSize = false;
+    /// <summary>Lower without a note.</summary>
+    public override Size GetPreferredSize(Size proposed) => new(MinimumSize.Width, LogicalToDeviceUnits(Note == "" ? 32 : 50));
 
     protected override void OnPaint(PaintEventArgs e)
     {

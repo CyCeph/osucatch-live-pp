@@ -33,7 +33,7 @@ internal sealed class KeyWindow : Form
 
         var root = column();
         root.Dock = DockStyle.Fill;
-        root.Controls.Add(hint("With your own free key from osu!, you can pick which mods the leaderboard shows. It takes about two minutes, once.", text));
+        root.Controls.Add(hint("With a free key from osu!, you can pick which mods the leaderboard shows.", text));
         root.Controls.Add(hint("Streaming or recording? Keep your browser off screen: osu! shows your secret when you make the key.", wait));
 
         root.Controls.Add(heading("1. Make the key on osu!'s website"));
