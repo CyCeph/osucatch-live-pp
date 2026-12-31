@@ -383,7 +383,7 @@ function setDiff(el, d) {
 }
 
 function connect() {
-  const ws = new WebSocket(`ws://${location.host}/ws`);
+  const ws = new WebSocket(`ws://${location.host}/ws${corner ? '?corner' : ''}`);
   ws.onmessage = e => {
     const msg = JSON.parse(e.data);
     if (msg.type === 'settings') setSettings(msg);

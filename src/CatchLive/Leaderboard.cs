@@ -71,10 +71,11 @@ public record ScoreMod(string Acronym, string? Settings)
     public static bool ArePlain(ScoreMod[] mods) => mods.All(m => m.Settings == null && plain.Contains(m.Acronym));
 }
 
-public record Board(int BeatmapId, DateTime FetchedAt, BoardScore[] Scores);
+/// <summary>A map's top scores. <paramref name="Mods"/> is empty for all mods, else the only ones it has, like "HDHR" or "NM".</summary>
+public record Board(int BeatmapId, DateTime FetchedAt, BoardScore[] Scores, string Mods = "");
 
 /// <summary>
-/// Decides when to ask track.cyceph.xyz for a map's top 100: after 2 seconds on a map in song select, at the
+/// Decides when to ask track.cyceph.xyz, or osu! itself with the player's own key, for a map's top 100: after 2 seconds on a map in song select, at the
 /// start of each play or retry when the copy is over 2 minutes old, and on Refresh. <see cref="Step"/> is
 /// called from the game loop; only <see cref="Refresh"/> may be called from elsewhere.
 /// </summary>
@@ -93,25 +94,31 @@ internal sealed class LeaderboardFeed
     /// <summary>The map's scores with osu!'s own pp, or null when there is nothing to show for this map.</summary>
     public Board? Current { get; private set; }
     /// <summary>A line for the window: how old the scores are, or why there are none.</summary>
-    public string Status => message ?? (Current == null ? waiting : Current.Scores.Length == 0 ? $"Nobody has a score here yet. {age(Current)}" : age(Current));
+    public string Status => message ?? (Current == null ? waiting : Current.Scores.Length == 0 ? $"{(Current.Mods switch { "" => "Nobody has a score", "NM" => "Nobody has a score without mods", var m => $"Nobody has a score with {m}" })} here yet. {age(Current)}" : age(Current));
+    /// <summary>The player's own osu! key, or null.</summary>
+    public OsuKey? Key { get => osuKey; set => osuKey = value; }
+    private volatile OsuKey? osuKey = OsuKey.Load();
     private volatile string? message;
     private volatile bool mapKnown, pageOpen;
     private string waiting => !mapKnown ? "Pick a map in osu! first."
         : pageOpen ? "Scores load by themselves in a few seconds."
         : "Scores load once this is open in OBS.";
 
-    private readonly Dictionary<int, Board> boards = new();
+    private readonly Dictionary<(int BeatmapId, string Mods), Board> boards = new();
     private int beatmapId;
+    private string[] mods = [];
+    private OsuKey? usedKey;
     private DateTime mapSince, retryAt;
     private bool wasPlaying;
     private int lastTime;
-    private (int BeatmapId, Task<Board> Task)? fetch;
+    private ((int BeatmapId, string Mods) For, Task<Board> Task)? fetch;
     private volatile bool refresh;
 
     public void Refresh() => refresh = true;
 
     /// <param name="wanted">Whether a leaderboard page is open; without one, only Refresh reads scores.</param>
-    public void Step(GameState state, bool wanted)
+    /// <param name="onlyMods">Only scores with exactly these mods ("NM" for none), or null for all. Needs <see cref="Key"/>.</param>
+    public void Step(GameState state, bool wanted, string[]? onlyMods)
     {
         var now = DateTime.UtcNow;
         bool known = state.BeatmapId > 0;
@@ -120,13 +127,15 @@ internal sealed class LeaderboardFeed
             (mapKnown, pageOpen) = (known, wanted);
             StatusChanged?.Invoke();
         }
-        if (state.BeatmapId != beatmapId)
+        var key = Key;
+        string[] nowMods = key == null ? [] : onlyMods ?? [];
+        if (state.BeatmapId != beatmapId || key != usedKey || !nowMods.SequenceEqual(mods))
         {
-            beatmapId = state.BeatmapId;
+            (beatmapId, mods, usedKey) = (state.BeatmapId, nowMods, key);
             mapSince = now;
             retryAt = default;
             wasPlaying = false;
-            Current = boards.GetValueOrDefault(beatmapId);
+            Current = boards.GetValueOrDefault((beatmapId, string.Concat(mods)));
             say(null);
         }
 
@@ -139,7 +148,7 @@ internal sealed class LeaderboardFeed
         if (fetch is { Task.IsCompleted: true } done)
         {
             fetch = null;
-            finish(done.BeatmapId, done.Task);
+            finish(done.For, done.Task);
         }
         if (beatmapId <= 0)
         {
@@ -158,32 +167,40 @@ internal sealed class LeaderboardFeed
         bool skipCopy = refresh;
         refresh = false;
         if (skipCopy) say("Reading scores...");
-        int id = beatmapId;
-        fetch = (id, Task.Run(() => Read(id, skipCopy)));
+        var (id, only) = (beatmapId, mods);
+        fetch = ((id, string.Concat(only)), Task.Run(async () =>
+        {
+            if (key == null) return await Read(id, skipCopy);
+            try { return await key.Read(id, only); }
+            // The normal leaderboard doesn't need a key.
+            catch (OsuKey.RejectedException) when (only.Length == 0) { return await Read(id, skipCopy); }
+        }));
     }
 
-    private void finish(int id, Task<Board> task)
+    private void finish((int, string) read, Task<Board> task)
     {
+        bool current = read == (beatmapId, string.Concat(mods));
         if (task.IsCompletedSuccessfully)
         {
             if (boards.Count >= 50) boards.Clear();
-            boards[id] = task.Result;
-            if (id != beatmapId) return;
+            boards[read] = task.Result;
+            if (!current) return;
             retryAt = DateTime.UtcNow;
             Current = task.Result;
             say(null);
             return;
         }
-        if (id != beatmapId) return;
+        if (!current) return;
         var error = task.Exception?.InnerException;
         int wait = error is BusyException busy ? busy.RetryAfter : 30;
         // A map osu! doesn't have won't appear by asking again.
         retryAt = error is MissingException ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(wait);
         say(error switch
         {
-            BusyException => pageOpen && Current == null ? $"The website is busy. Trying again in {wait} seconds." : $"The website is busy. Click Refresh scores in {wait} seconds.",
+            BusyException => pageOpen && Current == null ? $"{(Key == null ? "The website" : "osu!")} is busy. Trying again in {wait} seconds." : $"{(Key == null ? "The website" : "osu!")} is busy. Click Refresh scores in {wait} seconds.",
             MissingException => "osu! has no leaderboard for this map.",
-            _ => "Couldn't read scores from track.cyceph.xyz. Try again in a moment.",
+            OsuKey.RejectedException => "osu! doesn't accept your key anymore. Click Change osu! key.",
+            _ => $"Couldn't read scores from {(Key == null ? "track.cyceph.xyz" : "osu!")}. Try again in a moment.",
         });
     }
 
@@ -200,8 +217,8 @@ internal sealed class LeaderboardFeed
         var m => $"Updated {m / 60} h ago",
     };
 
-    private sealed class BusyException(int retryAfter) : Exception { public int RetryAfter => retryAfter; }
-    private sealed class MissingException : Exception;
+    internal sealed class BusyException(int retryAfter) : Exception { public int RetryAfter => retryAfter; }
+    internal sealed class MissingException : Exception;
 
     internal static async Task<Board> Read(int id, bool skipCopy)
     {
@@ -217,20 +234,23 @@ internal sealed class LeaderboardFeed
         var age = (response.Headers.Date?.UtcDateTime ?? DateTime.UtcNow) - fetchedAt;
         if (age < TimeSpan.Zero) age = TimeSpan.Zero;
 
-        var scores = json.RootElement.GetProperty("scores").EnumerateArray().Select(s => parse(s)).ToArray();
+        var scores = json.RootElement.GetProperty("scores").EnumerateArray().Select(parse).ToArray();
         return new Board(id, DateTime.UtcNow - age, scores);
     }
 
-    private static BoardScore parse(JsonElement s)
+    private static BoardScore parse(JsonElement s) =>
+        Score(s, s.GetProperty("username").GetString()!, s.GetProperty("avatarUrl").GetString()!, s.GetProperty("grade").GetString()!,
+            s.GetProperty("score").GetInt64(), s.GetProperty("combo").GetInt32(), s.GetProperty("misses").GetInt32());
+
+    /// <summary>A score from the parts osu! and track.cyceph.xyz name differently, and the ones they name the same.</summary>
+    internal static BoardScore Score(JsonElement s, string username, string avatarUrl, string grade, long score, int combo, int misses)
     {
-        ScoreMod[] mods = [.. s.GetProperty("mods").EnumerateArray().Select(m => new ScoreMod(m.GetProperty("acronym").GetString()!, m.TryGetProperty("settings", out var set) ? set.GetRawText() : null))];
+        ScoreMod[] mods = [.. s.GetProperty("mods").EnumerateArray().Select(m => new ScoreMod(m.GetProperty("acronym").GetString()!, m.TryGetProperty("settings", out var set) && set.ValueKind == JsonValueKind.Object && set.EnumerateObject().Any() ? set.GetRawText() : null))];
         return new BoardScore(
-            s.GetProperty("id").GetInt64(), s.GetProperty("username").GetString()!, s.GetProperty("avatarUrl").GetString()!,
-            s.GetProperty("grade").GetString()!, s.GetProperty("score").GetInt64(), s.GetProperty("combo").GetInt32(),
-            s.GetProperty("misses").GetInt32(), s.GetProperty("accuracy").GetDouble(),
+            s.GetProperty("id").GetInt64(), username, avatarUrl, grade, score, combo, misses, s.GetProperty("accuracy").GetDouble(),
             [.. mods.Select(m => m.Acronym).Where(m => m != "CL").Select(m => m == "NC" ? "DT" : m)],
             s.GetProperty("pp") is { ValueKind: JsonValueKind.Number } n ? n.GetDouble() : null, false)
-        { Processed = s.GetProperty("processed").GetBoolean(), FullMods = mods };
+        { Processed = !s.TryGetProperty("processed", out var p) || p.ValueKind != JsonValueKind.False, FullMods = mods };
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<byte[]?>> flags = new();

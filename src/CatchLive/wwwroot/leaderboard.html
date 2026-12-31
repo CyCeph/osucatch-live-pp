@@ -262,7 +262,7 @@ function showAvatar(row) {
 }
 
 function setBoard(b) {
-  board = { beatmapId: b.beatmapId, scores: [...b.scores].sort((x, y) => value(y) - value(x)) };
+  board = { beatmapId: b.beatmapId, mods: b.mods ?? '', scores: [...b.scores].sort((x, y) => value(y) - value(x)) };
   for (const r of rows.values()) r.el.remove();
   rows.clear();
   for (const s of board.scores) {
@@ -295,14 +295,14 @@ function layout(jump) {
   // Nothing at all until this map's scores are here. With fading on, only during a play.
   // Once hidden nothing moves, except for the results screen's final numbers as it fades out.
   const playing = live?.status === 'Playing';
-  const visible = !!live?.connected && (playing && !live.ended || !fade) && map?.beatmapId === board.beatmapId && board.scores.length > 0;
+  const visible = !!live?.connected && (playing && !live.ended || !fade) && map?.beatmapId === board.beatmapId && (board.scores.length > 0 || playing && !!board.mods); // nobody with these mods is worth saying
   if (visible && !$('board').classList.contains('on')) jump = true;
   $('board').classList.toggle('on', visible);
   if (!visible && !live?.ended) return;
 
-  const full = board.scores.length >= 100;
+  const full = board.scores.length >= 100, only = board.mods && `${board.mods} `;
   const about = [map.rework && !map.reworkFailed && map.rework, live.mapNoPp && 'pp if ranked'].filter(Boolean); // whose pp the rows have
-  setText($('caption'), (!full ? `All ${board.scores.length} scores, sorted by ${sortBy}` : sortBy === 'score' ? 'Top 100 by score' : 'Top 100 by score, sorted by pp') + (about.length ? ` (${about.join(', ')})` : ''));
+  setText($('caption'), (!board.scores.length ? `No ${only}scores yet` : board.scores.length === 1 ? `Only 1 ${only}score so far` : !full ? `All ${board.scores.length} ${only}scores, sorted by ${sortBy}` : sortBy === 'score' ? `Top 100 ${only}by score` : `Top 100 ${only}by score, sorted by pp`) + (about.length ? ` (${about.join(', ')})` : ''));
   fitText($('caption'), 15, 322);
 
   // A replay of a score that's already on the board would be there twice, so the old one can go. Spectating counts too: the player isn't you.
@@ -398,7 +398,12 @@ function showExtras() {
   setText($('timeNow'), clock(played));
   setText($('timeEnd'), clock(length));
 }
-$('flag').onerror = () => $('flag').classList.add('off');
+$('flag').onload = () => $('flag').classList.remove('off');
+$('flag').onerror = () => {
+  $('flag').classList.add('off');
+  const failed = $('flag').src; // tried again, unless another player's has taken its place
+  setTimeout(() => { if ($('flag').src === failed) $('flag').src = `${failed.split('?')[0]}?${Date.now()}`; }, 30000);
+};
 
 function setLive(l) {
   // A retry: start from nothing at once instead of counting down.

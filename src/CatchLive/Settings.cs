@@ -29,6 +29,10 @@ public sealed class Settings
     public string LeaderboardSort { get; set; } = "pp";
     /// <summary>Fade the leaderboard layout out between plays, instead of keeping it up in song select and the menu.</summary>
     public bool LeaderboardFade { get; set; } = true;
+    /// <summary>Whose scores the leaderboard has: "all" mods, the mods of the "play", or the "chosen" ones in <see cref="ChosenMods"/>. The last two need the player's own osu! key.</summary>
+    public string LeaderboardMods { get; set; } = "all";
+    /// <summary>Mods like "HR". Empty is scores without mods.</summary>
+    public string[] ChosenMods { get; set; } = [];
     /// <summary>In replays and when spectating, the player only once on the leaderboard: the climbing row, without the score they already have there.</summary>
     public bool HideReplayRow { get; set; }
     /// <summary>The player's picture, flag and ranks above the leaderboard.</summary>
@@ -72,7 +76,8 @@ public sealed class Settings
     /// <summary>Set by --port: a test copy uses the saved settings but never changes them.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool ReadOnly { get; set; }
 
-    private static readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "osucatch-live-pp", "settings.json");
+    internal static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "osucatch-live-pp");
+    private static readonly string path = Path.Combine(Folder, "settings.json");
     private static readonly JsonSerializerOptions json = new() { WriteIndented = true };
 
     public static Settings Load()
@@ -84,7 +89,7 @@ public sealed class Settings
     public void Save()
     {
         if (ReadOnly) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Directory.CreateDirectory(Folder);
         File.WriteAllText(path, JsonSerializer.Serialize(this, json));
     }
 }

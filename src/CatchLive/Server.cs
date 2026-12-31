@@ -10,8 +10,8 @@ using osu.Game.Scoring.Legacy;
 
 namespace CatchLive;
 
-/// <summary>A map as the window's status line shows it: "Artist - Title [Difficulty]", "+HDHR", stars.</summary>
-internal sealed record MapLine(string Name, string Mods, double Stars);
+/// <summary>A map as the window shows it. <paramref name="Mods"/> is like "+HDHR", or empty.</summary>
+internal sealed record MapLine(string Artist, string Title, string Version, string Mods, double Stars);
 
 /// <summary>
 /// Serves the overlay page on http://localhost:{port}/ and pushes game state to it over a WebSocket at /ws:
@@ -33,13 +33,15 @@ internal sealed class Server(Settings settings)
     public string? MapProblem { get; private set; }
     /// <summary>Overlays open in OBS (or Streamlabs), told apart from a normal browser by their user agent.</summary>
     public int ObsOverlays => obsClients.Count;
+    /// <summary>Whether the pp card, or the leaderboard layout, is open in OBS.</summary>
+    public bool InObs(bool leaderboard) => obsClients.Values.Contains(leaderboard ? "?leaderboard" : "");
     public int BrowserOverlays => clients.Count - obsClients.Count;
     public int Port => settings.Port;
     public LeaderboardFeed Leaderboard { get; } = new();
 
     private static readonly JsonSerializerOptions json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> clients = new();
-    private readonly ConcurrentDictionary<WebSocket, bool> obsClients = new();
+    private readonly ConcurrentDictionary<WebSocket, string> obsClients = new();
     private readonly ConcurrentDictionary<WebSocket, bool> boardClients = new();
     private volatile string? lastMap, lastLive, lastSettings, lastBoard;
     private volatile ReworkCalculator? rework;
@@ -93,7 +95,7 @@ internal sealed class Server(Settings settings)
                 clients[socket] = gate;
                 string agent = context.Request.UserAgent ?? "";
                 if (agent.Contains("OBS", StringComparison.OrdinalIgnoreCase) || agent.Contains("Streamlabs", StringComparison.OrdinalIgnoreCase))
-                    obsClients[socket] = true;
+                    obsClients[socket] = context.Request.Url.Query; // which page: "", "?leaderboard", or "?corner" for the pp card inside that one
                 if (context.Request.Url.Query == "?leaderboard") boardClients[socket] = true;
                 Changed?.Invoke();
                 if (lastSettings != null) await send(socket, gate, lastSettings);
@@ -291,7 +293,13 @@ internal sealed class Server(Settings settings)
                 return;
             }
             bool boardOpen = !boardClients.IsEmpty;
-            if (!results) Leaderboard.Step(state, boardOpen);
+            if (!results) Leaderboard.Step(state, boardOpen, settings.LeaderboardMods switch
+            {
+                // osu! leaves Mirror out when it compares mods, so a play with it belongs with the ones without.
+                "play" => only(mods.Select(m => m.Acronym).Where(m => m != "MR")),
+                "chosen" => only(settings.ChosenMods),
+                _ => null,
+            });
 
             if ((key != mapKey || reload) && state.OsuFile != null && File.Exists(state.OsuFile))
             {
@@ -319,7 +327,7 @@ internal sealed class Server(Settings settings)
                     (map, reworkMap, string? reworkError, content) = loading.Result;
                     mapId = state.BeatmapId;
                     publishMap(map, reworkMap, reworkError != null, mods, state.BeatmapId);
-                    Map = new MapLine($"{map.Artist} - {map.Title} [{map.Version}]", modKey == "NM" ? "" : "+" + modKey, reworkMap?.Stars ?? map.Full.StarRating);
+                    Map = new MapLine(map.Artist, map.Title, map.Version, modKey == "NM" ? "" : "+" + modKey, reworkMap?.Stars ?? map.Full.StarRating);
                     MapProblem = reworkError != null ? $"The rework can't calculate this map ({reworkError}); showing live pp." : null;
                 }
                 else
@@ -386,6 +394,8 @@ internal sealed class Server(Settings settings)
             MaximumStatistics = { [osu.Game.Rulesets.Scoring.HitResult.Great] = map.TotalFruits },
         }.GetDisplayScore(osu.Game.Rulesets.Scoring.ScoringMode.Classic);
 
+        static string[] only(IEnumerable<string> mods) => mods.Any() ? [.. mods] : ["NM"];
+
         void stepBoard()
         {
             var calculator = reworkMap?.Calculator;
@@ -394,7 +404,7 @@ internal sealed class Server(Settings settings)
             {
                 // A newer copy of the same map's scores takes the old one's place when it's ready. Otherwise there's nothing to
                 // show until then, so rows with different kinds of pp never stand together.
-                if (scores?.BeatmapId != boardFor.Scores?.BeatmapId || calculator != boardFor.Calculator) publishBoard(null);
+                if (scores?.BeatmapId != boardFor.Scores?.BeatmapId || scores?.Mods != boardFor.Scores?.Mods || calculator != boardFor.Calculator) publishBoard(null);
                 boardFor = (scores, calculator);
                 pricing = null;
                 if (scores != null && (calculator != null || scores.Scores.Any(s => s.Pp == null && !s.Processed)))
@@ -421,7 +431,7 @@ internal sealed class Server(Settings settings)
 
     private void publishBoard(Board? board)
     {
-        lastBoard = JsonSerializer.Serialize(new { type = "leaderboard", beatmapId = board?.BeatmapId ?? 0, scores = board?.Scores ?? [] }, json);
+        lastBoard = JsonSerializer.Serialize(new { type = "leaderboard", beatmapId = board?.BeatmapId ?? 0, mods = board?.Mods ?? "", scores = board?.Scores ?? [] }, json);
         broadcast(lastBoard);
     }
 

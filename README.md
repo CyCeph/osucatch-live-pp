@@ -18,10 +18,10 @@ Free and open source, for Windows, osu!stable and osu!lazer. It only reads osu!'
 New to OBS overlays? The [step-by-step setup guide](docs/setup.md) walks through every click.
 
 1. **Download** `osucatch-live-pp.zip` from the [latest release](https://github.com/CyCeph/osucatch-live-pp/releases/latest) and unzip it anywhere. Nothing else to install.
-2. **Run** `osucatch-live-pp.exe`. osu! can be open or closed; the window says "Connected" once it finds the game. Keep it running while you stream.
+2. **Run** `osucatch-live-pp.exe`. osu! can be open or closed; the window says "Connected to osu!" once it finds the game. Keep it running while you stream.
 3. **Add it to OBS**: Sources, +, Browser. Paste the URL from the app's **PP card** tab (`http://localhost:24051/`) and set Width 470, Height 200. Streamlabs and other streaming apps work the same way, with their own browser source.
 
-<img src="docs/window.png" alt="The app window, connected to osu!, with the choice of pp above the tabs, and its PP card tab: the OBS URL, the card styles, and size. Leaderboard and Settings are the other tabs." width="452">
+<img src="docs/window.png" alt="The app window. On the left: connected to osu!, the selected map, and the choice of pp. On the right the PP card tab: the OBS link, the card styles, and size. Leaderboard and Settings are the other tabs." width="720">
 
 That's it. Play a catch map and the overlay fills in. To set it up without playing, click **Preview** in the app: it plays a pretend run over the map you have selected.
 
@@ -40,6 +40,7 @@ Copy its URL from the app's **Leaderboard** tab (`http://localhost:24051/leaderb
 - **Results screen** (off until you tick it, Leaderboard tab): after a play, a full-screen page over osu!'s own results with your grade, pp, accuracy, combo, score and misses, the map's leaderboard around your play, and where it lands among your top plays. **Preview** shows it on the selected map.
 - **Font:** any font installed on your PC, under **Settings**. It applies to both overlays.
 - **Sorted by** pp or score, picked in Edit layout.
+- **Only the mods you want** (Leaderboard tab): the top 100 with the same mods as your play, or with mods you pick. It needs your own free osu! key; the [guide](docs/osu-key.md) shows how to make one in about two minutes.
 - **Replays work too**: the climbing row gets the replay player's name and avatar. Tick **Hide the player's existing score in replays** to see only that climbing row, not the score that's already on the leaderboard too. It works for your own replays, other players' replays and when spectating.
 - **Player card:** picture, name, world rank, flag and country rank of whoever is playing, at the top left, just under osu!'s default health bar. Ranks can be up to an hour old. Turn it off in Edit layout if it covers something in your skin.
 - **Already on the leaderboard?** Your old score stays as a dimmed "your best" row.
@@ -64,7 +65,7 @@ Everything is set in the app window, and the overlay changes as you click:
 
 - **Pick a style** for the card, from the full one down to only the pp, or **Custom** to choose the map title, graph, current pp, if-FC pp and stats row yourself, and set the card's **size** (PP card tab)
 - **Theme**: Default, or track.cyceph.xyz (dark card, gold accent), for both overlays (Settings tab)
-- **Accent colour and background opacity** (Settings tab)
+- **Accent colour and background opacity** (Settings tab, with an example card that changes as you pick)
 
 <table>
   <tr>
@@ -81,7 +82,7 @@ The overlay is see-through in OBS. Opened in a normal browser it gets a dark bac
 
 ## PP reworks and old pp
 
-**Calculate with**, above the tabs in the app, picks the pp both overlays show:
+**Calculate with**, on the left in the app, picks the pp both overlays show:
 
 - **Live pp**: what osu! gives you today
 - **Confirmed changes**: the osu!catch changes osu! has confirmed for its next pp update, so far

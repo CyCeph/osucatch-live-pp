@@ -1,20 +1,21 @@
 using System.Diagnostics;
+using static CatchLive.Ui;
 
 namespace CatchLive;
 
 /// <summary>
-/// The window that stays open while osu!catch Live PP runs: a status line, which pp to use, and a tab
-/// each for the pp card, the leaderboard layout, and the settings both share. Small enough to sit beside OBS.
+/// The window that stays open while osu!catch Live PP runs. On the left what's going on: the connection, the map and which
+/// pp the overlays show. On the right a tab each for the pp card, the leaderboard layout, and the settings both share.
+/// Wide rather than tall, so it fits a small laptop's screen.
 /// </summary>
 internal sealed class MainWindow : Form
 {
-    private static readonly Color back = Color.FromArgb(20, 21, 26), field = Color.FromArgb(34, 36, 44), panel = Color.FromArgb(28, 30, 37), line = Color.FromArgb(66, 70, 82),
-        text = Color.FromArgb(244, 245, 247), muted = Color.FromArgb(162, 168, 181), good = Color.FromArgb(95, 211, 138), wait = Color.FromArgb(242, 184, 75), bad = Color.FromArgb(255, 125, 138), notLive = Color.FromArgb(255, 158, 100);
-    private const int ContentWidth = 420;
+    private const int SideWidth = 268, SideInner = SideWidth - 2 * 16;
 
     private readonly Server server;
     private readonly Settings settings;
-    private readonly TableLayoutPanel root = column();
+    private readonly Panel sidePanel = new() { BackColor = side, Dock = DockStyle.Left, Width = SideWidth };
+    private readonly TableLayoutPanel status = column(), root = column();
     private readonly Panel pageHost = new() { Margin = new Padding(0, 6, 0, 0) };
     private readonly List<(TabButton Button, TableLayoutPanel Page)> tabs = [];
     private readonly ToolTip tip = new();
@@ -35,23 +36,28 @@ internal sealed class MainWindow : Form
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
 
-        root.Location = new Point(16, 14);
-        root.Controls.Add(buildUpdateRow());
-        root.Controls.Add(statusRow());
-        root.Controls.Add(problem);
-        root.Controls.Add(buildSetup());
-        root.Controls.Add(buildPpMode());
+        status.Location = new Point(16, 24); // level with the names of the tabs
+        status.Controls.Add(statusRow(dot, state));
+        status.Controls.Add(statusRow(obsDot, obsState));
+        status.Controls.Add(problem);
+        status.Controls.Add(buildMap());
+        status.Controls.Add(buildSetup());
+        status.Controls.Add(buildPpMode());
+        sidePanel.Controls.Add(status);
 
+        root.Location = new Point(SideWidth + 20, 12);
+        root.Controls.Add(buildUpdateRow());
         var tabRow = row();
-        tabRow.Margin = new Padding(0, 8, 0, 0);
         tabRow.AccessibleRole = AccessibleRole.PageTabList;
         addTab(tabRow, "PP card", cardPage());
         addTab(tabRow, "Leaderboard", boardPage());
         addTab(tabRow, "Settings", settingsPage());
         root.Controls.Add(tabRow);
         root.Controls.Add(pageHost);
-        pageHost.Width = ContentWidth;
+        pageHost.Width = PageWidth;
+        // The tabs first, for the Tab key: the left column is mostly to look at.
         Controls.Add(root);
+        Controls.Add(sidePanel);
         tabs[0].Button.Checked = true;
         paintAccent();
         refreshStatus();
@@ -89,15 +95,16 @@ internal sealed class MainWindow : Form
         page.Controls.Add(obsSource("", 470, 200));
 
         page.Controls.Add(heading("Style"));
-        var show = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
-        show.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
+        var show = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
+        for (int i = 0; i < 3; i++) show.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160)); // under the pictures
         var title = check("Map title", () => settings.ShowTitle, v => settings.ShowTitle = v);
         var pp = check("Current pp", () => settings.ShowPp, v => settings.ShowPp = v);
         var graph = check("Difficulty graph", () => settings.ShowGraph, v => settings.ShowGraph = v);
         var fcPp = check("If FC pp", () => settings.ShowFcPp, v => settings.ShowFcPp = v);
         var stats = check("Stars, accuracy, misses, combo", () => settings.ShowStats, v => settings.ShowStats = v);
-        show.Controls.AddRange([title, pp, graph, fcPp, stats]);
+        show.Controls.AddRange([title, graph, pp, fcPp, stats]);
         show.SetColumnSpan(stats, 2);
+        foreach (Control c in show.Controls) c.Margin = Padding.Empty;
 
         // Ready-made sets of those tickboxes, as small pictures; the tickboxes only show with Custom.
         var styles = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Margin = Padding.Empty };
@@ -109,9 +116,8 @@ internal sealed class MainWindow : Form
             ("Pp / if FC", new(false, false, true, true, false)), ("Only pp", new(false, false, true, false, false)), ("Custom", null),
         })
         {
-            var tile = new StyleTile(parts, () => ColorTranslator.FromHtml(settings.Accent)) { Text = name, Size = new Size(134, 76), Margin = new Padding(0, 0, 6, 6), Checked = parts == now || parts == null && !known };
+            var tile = new StyleTile(parts) { Text = name, Size = new Size(150, 76), Margin = new Padding(0, 0, styles.Controls.Count % 3 < 2 ? 10 : 0, 10), Cursor = Cursors.Hand, Checked = parts == now || parts == null && !known };
             known |= parts == now;
-            tiles.Add(tile);
             tile.CheckedChanged += (_, _) =>
             {
                 if (!tile.Checked) return;
@@ -131,11 +137,9 @@ internal sealed class MainWindow : Form
         page.Controls.Add(styles);
         page.Controls.Add(show);
 
-        var size = row();
-        size.Margin = new Padding(0, 8, 0, 0);
-        size.Controls.Add(label("Size (%)"));
-        size.Controls.Add(number("Size in percent", 50, 300, settings.ScalePercent, v => settings.ScalePercent = v));
-        page.Controls.Add(size);
+        var group = new Group { Margin = Padding.Empty };
+        group.Add(setting("Size", null, slider("Size in percent", 50, 300, settings.ScalePercent, v => settings.ScalePercent = v)));
+        page.Controls.Add(group);
         return page;
     }
 
@@ -145,23 +149,28 @@ internal sealed class MainWindow : Form
         page.Controls.Add(hint("The map's top 100 and the pp card in one. The only link you need."));
         page.Controls.Add(obsSource("leaderboard", 1920, 1080));
 
-        var layoutRow = row();
-        layoutRow.Margin = new Padding(0, 9, 0, 0);
-        layoutRow.Controls.Add(button("Edit layout", () => open($"http://localhost:{server.Port}/leaderboard?edit")));
-        layoutRow.Controls.Add(label("Choose what's on screen, move it and style it."));
-        page.Controls.Add(layoutRow);
+        var group = new Group();
+        group.Add(setting("Layout", "Choose what's on screen, move it and style it.", button("Edit layout", () => open($"http://localhost:{server.Port}/leaderboard?edit"))));
+        group.Add(toggle("Fade out between plays", () => settings.LeaderboardFade, v => settings.LeaderboardFade = v));
+        group.Add(toggle("Hide the player's existing score in replays", () => settings.HideReplayRow, v => settings.HideReplayRow = v));
+        var results = toggle("Results screen after a play", () => settings.ShowResults, v => settings.ShowResults = v);
+        (results.Bare, results.MinimumSize) = (true, Size.Empty);
+        var resultsRow = setting(results.Text, "Covers osu!'s own.", button("Preview results", () => open($"http://localhost:{server.Port}/leaderboard?results")), results);
+        // Its name switches it too, as on the rows without a button.
+        foreach (Control words in resultsRow.Controls[0].Controls) words.Click += (_, _) => results.Checked = !results.Checked;
+        group.Add(resultsRow);
+        page.Controls.Add(group);
 
-        var fade = check("Fade out between plays", () => settings.LeaderboardFade, v => settings.LeaderboardFade = v);
-        fade.Margin = new Padding(0, 4, 0, 3);
-        page.Controls.Add(fade);
-        page.Controls.Add(check("Hide the player's existing score in replays", () => settings.HideReplayRow, v => settings.HideReplayRow = v));
-        var resultsRow = row();
-        var resultsCheck = check("Results screen after a play, over osu!'s own", () => settings.ShowResults, v => settings.ShowResults = v);
-        resultsCheck.Anchor = AnchorStyles.Left;
-        resultsCheck.Margin = new Padding(0, 0, 8, 0);
-        resultsRow.Controls.Add(resultsCheck);
-        resultsRow.Controls.Add(button("Preview results", () => open($"http://localhost:{server.Port}/leaderboard?results")));
-        page.Controls.Add(resultsRow);
+        var scores = new Group();
+        addMods(scores);
+        refreshButton = button("Refresh scores", server.Leaderboard.Refresh);
+        var refreshRow = wide(RowWidth, 2);
+        refreshButton.Margin = Padding.Empty;
+        refreshRow.Controls.Add(scoresStatus);
+        refreshRow.Controls.Add(refreshButton);
+        scores.Add(refreshRow);
+        page.Controls.Add(scores);
+
         server.LayoutEdited += m => ui(() =>
         {
             settings.Layout = m.Layout;
@@ -169,41 +178,93 @@ internal sealed class MainWindow : Form
             (settings.TimeStyle, settings.CounterStyle, settings.LeaderboardSort) = (m.TimeStyle!, m.CounterStyle!, m.Sort!);
             changed();
         });
-
-        var scores = row();
-        scores.Margin = new Padding(0, 6, 0, 0);
-        refreshButton = button("Refresh scores", server.Leaderboard.Refresh);
-        scores.Controls.Add(refreshButton);
-        scores.Controls.Add(scoresStatus);
-        page.Controls.Add(scores);
         return page;
+    }
+
+    /// <summary>Which mods' scores the leaderboard has. Anything but all of them needs the player's own osu! key.</summary>
+    private void addMods(Group group)
+    {
+        string[] ids = ["all", "play", "chosen"];
+        var pick = list("Scores on the leaderboard", 170, "All mods", "Same mods as my play", "Only these mods");
+        var chosen = row();
+        if (server.Leaderboard.Key == null) settings.LeaderboardMods = "all";
+        var note = hint("", width: RowWidth);
+        Button keyButton = null!;
+        void show()
+        {
+            pick.SelectedIndex = Math.Max(0, Array.IndexOf(ids, settings.LeaderboardMods));
+            chosen.Visible = settings.LeaderboardMods == "chosen";
+            bool hasKey = server.Leaderboard.Key != null;
+            keyButton.Text = hasKey ? "Change osu! key" : "Add osu! key";
+            note.Text = settings.LeaderboardMods switch
+            {
+                "play" => "In song select, the mods you've picked there. Scores with exactly those mods.",
+                "chosen" => "Scores with exactly these mods. None ticked is scores without mods.",
+                _ => hasKey ? "" : "Picking mods needs your own osu! key: free, and set up once.",
+            };
+            note.Visible = note.Text != "";
+            fit();
+        }
+        bool askKey()
+        {
+            using var window = new KeyWindow(server.Leaderboard.Key);
+            if (window.ShowDialog(this) != DialogResult.OK) return false;
+            server.Leaderboard.Key = window.Key;
+            if (window.Key == null) settings.LeaderboardMods = "all";
+            changed();
+            return window.Key != null;
+        }
+        keyButton = button("Add osu! key", () => { askKey(); show(); });
+        pick.SelectionChangeCommitted += (_, _) =>
+        {
+            string id = ids[pick.SelectedIndex];
+            if (id == "all" || server.Leaderboard.Key != null || askKey()) settings.LeaderboardMods = id;
+            changed();
+            show();
+        };
+
+        var boxes = new Dictionary<string, CheckBox>();
+        foreach (string mod in (string[])["HD", "HR", "EZ", "DT", "HT", "FL"])
+        {
+            var c = check(mod, () => settings.ChosenMods.Contains(mod), on =>
+            {
+                // osu! doesn't allow these together.
+                if (on && mod switch { "HR" => "EZ", "EZ" => "HR", "DT" => "HT", "HT" => "DT", _ => null } is { } other) boxes[other].Checked = false;
+                settings.ChosenMods = [.. boxes.Where(b => b.Value.Checked).Select(b => b.Key)];
+            });
+            c.Margin = new Padding(0, 0, 16, 0);
+            boxes[mod] = c;
+            chosen.Controls.Add(c);
+        }
+
+        group.Add(setting("Scores", null, pick, keyButton));
+        group.Add(note, join: true);
+        group.Add(chosen, join: true);
+        show();
     }
 
     private TableLayoutPanel settingsPage()
     {
         var page = column();
-        page.Controls.Add(hint("These apply to both overlays, except where the layout editor gives a part its own."));
-        var look = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
-        look.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
+        page.Controls.Add(hint("The look of both overlays, except where the layout editor gives a part its own."));
+        page.Controls.Add(sample);
 
-        var swatch = new Button { Size = new Size(90, 26), FlatStyle = FlatStyle.Flat, BackColor = ColorTranslator.FromHtml(settings.Accent), AccessibleName = "Accent colour", Margin = new Padding(0, 3, 0, 3) };
-        focusBorder(swatch);
+        var swatch = new PushButton { Text = "Change", Fill = ColorTranslator.FromHtml(settings.Accent), AccessibleName = "Accent colour", MinimumSize = new Size(90, 0) };
         void setAccent(Color colour)
         {
-            swatch.BackColor = swatch.FlatAppearance.MouseOverBackColor = swatch.FlatAppearance.MouseDownBackColor = colour;
+            swatch.Fill = colour;
             settings.Accent = $"#{colour.R:x2}{colour.G:x2}{colour.B:x2}";
             paintAccent();
         }
-        swatch.FlatAppearance.MouseOverBackColor = swatch.FlatAppearance.MouseDownBackColor = swatch.BackColor;
         swatch.Click += (_, _) =>
         {
-            using var dialog = new ColorDialog { Color = swatch.BackColor, FullOpen = true };
+            using var dialog = new ColorDialog { Color = Accent, FullOpen = true };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             setAccent(dialog.Color);
             changed();
         };
-        var opacity = number("Background opacity in percent", 0, 100, settings.BackgroundOpacity, v => settings.BackgroundOpacity = v);
-        var theme = list("Theme", 170, [.. Settings.Themes.Select(t => t.Name)]);
+        var opacity = slider("Background opacity in percent", 0, 100, settings.BackgroundOpacity, v => settings.BackgroundOpacity = v);
+        var theme = list("Theme", 200, [.. Settings.Themes.Select(t => t.Name)]);
         theme.SelectedIndex = Math.Max(0, Array.FindIndex(Settings.Themes, t => t.Id == settings.Theme));
         theme.SelectedIndexChanged += (_, _) =>
         {
@@ -215,29 +276,27 @@ internal sealed class MainWindow : Form
             opacity.Value = t.Opacity;
             changed();
         };
-        addRow(look, "Theme", theme);
         string[] fonts = ["Theme's own", .. Fonts.Installed()];
-        var font = list("Font", 170, fonts);
+        var font = list("Font", 200, fonts);
         font.DropDownWidth = 260;
         font.SelectedIndex = Math.Max(0, Array.IndexOf(fonts, settings.Font));
         font.SelectedIndexChanged += (_, _) => { settings.Font = font.SelectedIndex == 0 ? "" : fonts[font.SelectedIndex]; changed(); };
-        addRow(look, "Font", font);
-        addRow(look, "Accent colour", swatch);
-        addRow(look, "Background opacity (%)", opacity);
+        var look = new Group();
+        look.Add(setting("Theme", null, theme));
+        look.Add(setting("Accent colour", null, swatch));
+        look.Add(setting("Background opacity", null, opacity));
+        look.Add(setting("Font", null, font));
         page.Controls.Add(look);
 
-        page.Controls.Add(heading("Version"));
-        var version = row();
-        version.Controls.Add(button("Check for updates", async () => await checkForUpdate()));
+        var app = new Group();
+        var version = wide(RowWidth, 2);
+        var check = button("Check for updates", async () => await checkForUpdate());
+        check.Margin = Padding.Empty;
         version.Controls.Add(versionNote);
-        page.Controls.Add(version);
-
-        page.Controls.Add(heading("Advanced"));
-        var port = row();
-        port.Controls.Add(label("Port"));
-        port.Controls.Add(number("Port", 1024, 65535, settings.Port, v => settings.Port = v, publish: false));
-        page.Controls.Add(port);
-        page.Controls.Add(hint("Restart the app after changing the port, then copy the new URL into OBS."));
+        version.Controls.Add(check);
+        app.Add(version);
+        app.Add(setting("Port", "After changing it, restart the app and copy the new link into OBS.", number("Port", 1024, 65535, () => settings.Port, v => settings.Port = v)));
+        page.Controls.Add(app);
         return page;
     }
 
@@ -245,50 +304,50 @@ internal sealed class MainWindow : Form
     private Control obsSource(string path, int width, int height)
     {
         string url = $"http://localhost:{server.Port}/{path}";
-        var box = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, BackColor = panel, Padding = new Padding(10, 8, 10, 8), Margin = new Padding(0, 8, 0, 0), MinimumSize = new Size(ContentWidth, 0), MaximumSize = new Size(ContentWidth, 0) };
-        box.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        box.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        box.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        var how = new BoldLabel { Text = "In OBS: Sources, +, Browser. Then fill in:", AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
-        box.Controls.Add(how);
-        box.SetColumnSpan(how, 3);
-        box.Controls.Add(label("URL"));
-        box.Controls.Add(new TextBox
-        {
-            Text = url, ReadOnly = true, TabStop = false, BackColor = field, ForeColor = text, Anchor = AnchorStyles.Left | AnchorStyles.Right,
-            BorderStyle = BorderStyle.FixedSingle, AccessibleName = "URL for OBS", Margin = new Padding(0, 0, 8, 0),
-        });
-        Button copy = null!;
-        copy = button("Copy", async () =>
+        var box = new Group { Padding = new Padding(14, 6, 14, 6) };
+        var top = wide(RowWidth, 2);
+        top.Controls.Add(new BoldLabel { Text = "Add it to OBS", AutoSize = true, Anchor = AnchorStyles.Left, Margin = Padding.Empty });
+        var here = new TextLabel { AutoSize = true, Anchor = AnchorStyles.Right, Margin = Padding.Empty };
+        obsStates.Add((here, path != ""));
+        top.Controls.Add(here);
+        box.Add(top);
+
+        var how = hint("In OBS: Sources, +, Browser. Paste this link as the URL:", width: RowWidth);
+        box.Add(how, join: true);
+
+        var link = wide(RowWidth, 3);
+        link.Controls.Add(new Field(url, "URL for OBS", readOnly: true) { Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = Padding.Empty });
+        PushButton copy = null!;
+        copy = button("Copy link", async () =>
         {
             Clipboard.SetText(url);
             copy.Text = "Copied";
             await Task.Delay(1500);
-            if (!copy.IsDisposed) copy.Text = "Copy";
+            if (!copy.IsDisposed) copy.Text = "Copy link";
         });
         var preview = button("Preview", () => open(url + "?demo"));
-        // Fixed, so the row always fits and doesn't jump when Copy says "Copied".
-        copy.AutoSize = preview.AutoSize = false;
-        copy.Size = preview.Size = new Size(90, 27);
-        copy.Padding = preview.Padding = Padding.Empty;
-        copy.Margin = preview.Margin = new Padding(0, 2, 0, 2);
-        copy.AccessibleName = "Copy URL";
+        // The same width, so the row doesn't jump when Copy says "Copied".
+        copy.MinimumSize = preview.MinimumSize = new Size(88, 0);
+        copy.Margin = preview.Margin = new Padding(8, 0, 0, 0);
+        tip.SetToolTip(preview, "Opens in your browser, with a pretend play over the selected map");
         copyButtons.Add(copy);
-        box.Controls.Add(copy);
-        box.Controls.Add(label("Width"));
+        link.Controls.Add(copy);
+        link.Controls.Add(preview);
+        box.Add(link, join: true);
+
         var size = row();
-        size.Anchor = AnchorStyles.Left;
-        size.Controls.Add(new BoldLabel { Text = $"{width}", AutoSize = true, Margin = new Padding(0, 0, 16, 0) });
-        size.Controls.Add(label("Height"));
+        size.Controls.Add(label("Then set Width to"));
+        size.Controls.Add(new BoldLabel { Text = $"{width}", AutoSize = true, Margin = Padding.Empty });
+        size.Controls.Add(label("and Height to"));
         size.Controls.Add(new BoldLabel { Text = $"{height}", AutoSize = true, Margin = Padding.Empty });
-        box.Controls.Add(size);
-        box.Controls.Add(preview);
+        foreach (Control c in size.Controls) if (c is not BoldLabel) (c.ForeColor, c.Margin) = (muted, new Padding(c == size.Controls[0] ? 0 : 5, 0, 5, 0));
+        box.Add(size, join: true);
         return box;
     }
 
     private void addTab(Control tabRow, string name, TableLayoutPanel page)
     {
-        var tab = new TabButton { Text = name };
+        var tab = new TabButton { Text = name, Size = new Size(tabs.Count == 1 ? 158 : 156, 38) };
         tab.CheckedChanged += (_, _) => page.Visible = tab.Checked;
         page.Visible = false;
         page.SizeChanged += (_, _) => fit();
@@ -301,9 +360,17 @@ internal sealed class MainWindow : Form
     private void fit()
     {
         if (tabs.Count < 3) return;
-        pageHost.Height = tabs.Max(t => t.Page.GetPreferredSize(Size.Empty).Height);
-        var size = root.GetPreferredSize(Size.Empty);
-        ClientSize = new Size(root.Left * 2 + size.Width, root.Top + size.Height + root.Left);
+        int margin = root.Left - sidePanel.Width, pages = tabs.Max(t => t.Page.GetPreferredSize(Size.Empty).Height), width = tabs[0].Button.Parent!.Width;
+        var screen = Screen.FromControl(this).WorkingArea;
+        // What's above the pages, and the most that leaves for them. On a small screen they scroll, with the bar in the margin.
+        int above = root.Top + pageHost.Top, room = screen.Height - (Height - ClientSize.Height) - above - margin;
+        bool scroll = pages > room;
+        pageHost.AutoScroll = scroll;
+        pageHost.Size = new Size(width + (scroll ? SystemInformation.VerticalScrollBarWidth : 0), scroll ? room : pages);
+        int before = Height;
+        ClientSize = new Size(root.Left + width + margin, Math.Max(above + pageHost.Height, status.Top + status.GetPreferredSize(Size.Empty).Height) + margin);
+        // It grows downwards, for example for the new version bar, and shouldn't end up behind the taskbar.
+        if (Height > before && Bottom > screen.Bottom && WindowState == FormWindowState.Normal) Top = Math.Max(screen.Top, screen.Bottom - Height);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keys)
@@ -316,25 +383,37 @@ internal sealed class MainWindow : Form
         return true;
     }
 
-    // ---- Status line, problems and setup steps
+    // ---- The left column: connection, map, problems and setup steps
 
-    private readonly Label dot = new() { Text = "●", AutoSize = true, Margin = new Padding(0, 0, 2, 0), AccessibleRole = AccessibleRole.Graphic };
-    private readonly Label state = new BoldLabel { AutoSize = true, Margin = new Padding(0, 0, 8, 0) };
-    private readonly Label mapName = new() { AutoEllipsis = true, Dock = DockStyle.Fill, Margin = Padding.Empty, UseMnemonic = false };
-    private readonly Label mapStars = new BoldLabel { AutoSize = true, Margin = new Padding(8, 0, 0, 0) };
-    private readonly Label problem = hint("", bad);
+    private readonly Label dot = statusDot(), obsDot = statusDot();
+    private readonly Label state = new BoldLabel { AutoSize = true, MaximumSize = new Size(SideInner - 14, 0), Margin = Padding.Empty };
+    private readonly Label obsState = new TextLabel { AutoSize = true, Margin = Padding.Empty };
+    private readonly Label mapTitle = new BoldLabel(1.2f) { AutoEllipsis = true, Size = new Size(SideInner, 22), Margin = Padding.Empty };
+    private readonly Label mapArtist = mapDetail(), mapVersion = mapDetail();
+    private readonly Label mapStars = new BoldLabel { AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+    private readonly TableLayoutPanel mapBox = new() { ColumnCount = 1, AutoSize = true, Margin = new Padding(0, 10, 0, 0), MinimumSize = new Size(SideInner, 80) };
+    private readonly Label problem = hint("", bad, SideInner);
     private string? busy;
-    private readonly List<Button> copyButtons = [];
+    private readonly List<PushButton> copyButtons = [];
+    private readonly List<(Label Label, bool Leaderboard)> obsStates = [];
 
-    private Control statusRow()
+    private static Label statusDot() => new TextLabel { Text = "●", AutoSize = true, Margin = new Padding(0, 0, 6, 0), AccessibleRole = AccessibleRole.Graphic };
+
+    private static Label mapDetail() => new TextLabel() { AutoEllipsis = true, Size = new Size(SideInner, 18), Margin = Padding.Empty, ForeColor = muted };
+
+    private static Control statusRow(Label dot, Label words)
     {
-        var line = new TableLayoutPanel { ColumnCount = 4, RowCount = 1, Size = new Size(ContentWidth, 20), Margin = Padding.Empty };
-        line.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        line.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        line.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        line.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        line.Controls.AddRange([dot, state, mapName, mapStars]);
+        var line = row();
+        line.Margin = new Padding(0, 0, 0, 4);
+        line.Controls.AddRange([dot, words]);
         return line;
+    }
+
+    /// <summary>The selected map, on four lines that are always there, so nothing under them moves when the map changes.</summary>
+    private Control buildMap()
+    {
+        mapBox.Controls.AddRange([mapTitle, mapArtist, mapVersion, mapStars]);
+        return mapBox;
     }
 
     private void setBusy(string? what)
@@ -346,17 +425,30 @@ internal sealed class MainWindow : Form
     private void refreshStatus()
     {
         var map = server.MapLoaded ? server.Map : null;
-        dot.ForeColor = server.Problem != null ? bad : busy != null ? wait : map != null ? good : wait;
+        dot.ForeColor = server.Problem != null ? bad : busy != null || !server.OsuFound ? wait : good;
         bool stopped = server.Problem != null && !server.OsuFound;
-        state.Text = busy ?? (stopped ? "Not running" : server.OsuFound ? "Connected" : "Waiting for osu!");
+        state.Text = busy ?? (stopped ? "Not running" : server.OsuFound ? "Connected to osu!" : "Waiting for osu!");
+        mapBox.Visible = !stopped;
+        mapTitle.Text = map?.Title ?? "No map yet";
+        mapTitle.ForeColor = map != null ? text : muted;
         // While the setup steps show, they say what to do next.
-        mapName.Text = stopped ? "" : map?.Name ?? (!seenInObs && server.Problem == null ? "" : server.OsuFound ? "Pick any catch map in osu!." : "Start osu!.");
-        mapName.ForeColor = map != null ? text : muted;
-        mapStars.Text = map == null ? "" : $"{map.Mods} {map.Stars:F2}★".Trim();
-        tip.SetToolTip(mapName, map?.Name);
+        mapArtist.Text = map?.Artist ?? (!seenInObs ? "" : server.OsuFound ? "Pick any catch map in osu!." : "Start osu!.");
+        mapVersion.Text = map == null ? "" : $"[{map.Version}]";
+        mapStars.Text = map == null ? "" : $"{map.Stars:F2}★ {map.Mods}".Trim();
+        foreach (var l in (Label[])[mapTitle, mapArtist, mapVersion]) tip.SetToolTip(l, map == null ? null : $"{map.Artist} - {map.Title} [{map.Version}]");
         problem.Text = server.Problem ?? (server.OsuFound ? server.MapProblem : null) ?? "";
         problem.Visible = problem.Text != "";
         refreshButton.Enabled = map != null;
+        // Said here for both overlays, since a tab only knows its own.
+        bool card = server.InObs(false), board = server.InObs(true);
+        obsState.Text = card && board ? "Both overlays open in OBS" : card ? "PP card open in OBS" : board ? "Leaderboard open in OBS" : "No overlay open in OBS";
+        obsState.ForeColor = card || board ? text : muted;
+        obsDot.ForeColor = card || board ? good : muted;
+        foreach (var (label, leaderboard) in obsStates)
+        {
+            bool open = server.InObs(leaderboard);
+            (label.Text, label.ForeColor) = open ? ("● Open in OBS", good) : ("Not open in OBS", muted);
+        }
         // Set here rather than once: Windows Forms doesn't rescale it when the window changes screens.
         updateButton.Font = new Font(Font, FontStyle.Bold);
         refreshSetup();
@@ -366,14 +458,18 @@ internal sealed class MainWindow : Form
 
     private void refreshScores() => scoresStatus.Text = server.Leaderboard.Status;
 
-    private readonly TableLayoutPanel setup = new() { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 10, 0, 0) };
-    private readonly (Label Mark, Label Text)[] setupSteps = [.. Enumerable.Range(0, 3).Select(_ => (
-        new Label { AutoSize = true, Margin = new Padding(0, 2, 4, 2) },
-        new Label { AutoSize = true, Margin = new Padding(0, 2, 0, 2), MaximumSize = new Size(ContentWidth - 24, 0) }))];
+    private readonly TableLayoutPanel setup = new() { ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 14, 0, 0) };
+    private readonly (StepMark Mark, Label Text)[] setupSteps = [.. Enumerable.Range(1, 3).Select(i => (
+        new StepMark { Number = i, Size = new Size(20, 20), Margin = new Padding(7, 3, 6, 3) },
+        new TextLabel { AutoSize = true, Margin = new Padding(0, 5, 0, 3), MaximumSize = new Size(SideInner - 33, 0) }))];
     private bool seenInObs;
 
     private Control buildSetup()
     {
+        var name = heading("Get started");
+        name.Margin = new Padding(0, 0, 0, 4);
+        setup.Controls.Add(name);
+        setup.SetColumnSpan(name, 2);
         foreach (var (mark, step) in setupSteps) { setup.Controls.Add(mark); setup.Controls.Add(step); }
         return setup;
     }
@@ -385,7 +481,7 @@ internal sealed class MainWindow : Form
         setup.Visible = !seenInObs && server.Problem == null;
         if (seenInObs) return;
 
-        const string addToObs = "Pick a tab below, PP card or Leaderboard, and add its link to OBS.";
+        const string addToObs = "Choose PP card or Leaderboard, and add its link to OBS.";
         (bool Done, string Text)[] steps =
         [
             (server.OsuFound, server.OsuFound ? "osu! is running" : "Start osu! (stable or lazer)."),
@@ -396,21 +492,20 @@ internal sealed class MainWindow : Form
         for (int i = 0; i < steps.Length; i++)
         {
             var (mark, label) = setupSteps[i];
-            mark.Text = steps[i].Done ? "✓" : $"{i + 1}.";
-            mark.ForeColor = steps[i].Done ? good : text;
+            mark.Show(steps[i].Done, i == next);
             label.Text = steps[i].Text;
             label.ForeColor = steps[i].Done ? muted : text;
             // Only the first missing step is in bold, so it's clear what to do next.
-            mark.Font = label.Font = i == next ? new Font(Font, FontStyle.Bold) : Font;
+            label.Font = i == next ? new Font(Font, FontStyle.Bold) : Font;
         }
     }
 
     // ---- Updates
 
-    private readonly TableLayoutPanel updateRow = new() { ColumnCount = 2, RowCount = 1, AutoSize = true, Visible = false, Margin = new Padding(0, 0, 0, 12), Padding = new Padding(12, 8, 8, 8), MinimumSize = new Size(ContentWidth, 0), MaximumSize = new Size(ContentWidth, 0) };
+    private readonly Group updateRow = new() { ColumnCount = 2, Visible = false, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(14, 8, 10, 8) };
     private readonly Label updateLabel = new BoldLabel { AutoSize = true, Margin = Padding.Empty };
-    private readonly Label updateNote = new() { AutoSize = true, MaximumSize = new Size(270, 0), Margin = new Padding(0, 2, 0, 0), UseMnemonic = false };
-    private readonly Button updateButton = button("Update now", () => { });
+    private readonly Label updateNote = new TextLabel() { AutoSize = true, MaximumSize = new Size(290, 0), Margin = new Padding(0, 2, 0, 0) };
+    private readonly PushButton updateButton = button("Update now", () => { });
     private readonly Label versionNote = label($"You have v{Reworks.AppVersion}.");
 
     private Control buildUpdateRow()
@@ -482,10 +577,10 @@ internal sealed class MainWindow : Form
         }
     }
 
-    // ---- Which pp: on every tab, since the leaderboard layout shows the pp card too
+    // ---- Which pp: beside every tab, since the leaderboard layout shows the pp card too
 
     private readonly Dictionary<string, ReworkCalculator> loadedReworks = new();
-    private readonly List<(Button Button, Func<Rework?> Rework)> modeButtons = [];
+    private readonly List<(ChoiceButton Button, Func<Rework?> Rework)> modeButtons = [];
     private readonly ContextMenuStrip otherReworks = new();
     private Rework? mode;
     private bool switching; // clicks wait for a download to finish
@@ -493,19 +588,16 @@ internal sealed class MainWindow : Form
     private Control buildPpMode()
     {
         var box = column();
-        box.Margin = new Padding(0, 12, 0, 0);
-        var buttons = row();
-        var name = label("Calculate with");
-        name.Margin = new Padding(0, 0, 4, 0);
-        buttons.Controls.Add(name);
+        box.Margin = new Padding(0, 14, 0, 0);
+        var name = heading("Calculate with");
+        name.Margin = new Padding(0, 0, 0, 4);
+        box.Controls.Add(name);
         void add(Func<Rework?> rework, Action click)
         {
-            var b = button("", click);
-            b.Padding = Padding.Empty;
-            b.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            b.Margin = new Padding(0, 1, modeButtons.Count < 2 ? 4 : 0, 0);
+            var b = new ChoiceButton { Size = new Size(SideInner, 50), Margin = new Padding(0, 0, 0, 2) };
+            b.Click += (_, _) => click();
             modeButtons.Add((b, rework));
-            buttons.Controls.Add(b);
+            box.Controls.Add(b);
         }
         var next = Reworks.All.First(r => r.Confirmed);
         add(() => null, () => pick(null));
@@ -516,19 +608,14 @@ internal sealed class MainWindow : Form
             var b = modeButtons[^1].Button;
             otherReworks.Show(b, 0, b.Height);
         });
+        modeButtons[^1].Button.Menu = true;
         foreach (var rework in Reworks.All.Where(r => !r.Confirmed))
             otherReworks.Items.Add(new ToolStripMenuItem(rework.Description, null, (_, _) => pick(rework)) { Tag = rework });
-        box.Controls.Add(buttons);
 
-        compare = check("Compare with live pp", () => settings.CompareLive, v => settings.CompareLive = v);
-        compare.Margin = new Padding(6, 0, 0, 0);
-        compare.Anchor = AnchorStyles.Left;
-        // Always there, so nothing below moves when the pp changes.
-        var note = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, Size = new Size(ContentWidth, 24), Margin = new Padding(0, 5, 0, 0) };
-        note.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        note.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        note.Controls.AddRange([modeNote, compare]);
-        box.Controls.Add(note);
+        compare = toggle("Compare with live pp", () => settings.CompareLive, v => settings.CompareLive = v);
+        compare.MinimumSize = new Size(SideInner - 33 - 10, 0);
+        compare.Margin = new Padding(33, 8, 0, 0); // under the names above, up to where their arrow ends
+        box.Controls.Add(compare);
 
         var saved = Reworks.Find(settings.PpMode);
         if (saved == null) settings.PpMode = "live";
@@ -578,21 +665,26 @@ internal sealed class MainWindow : Form
 
     private void showMode()
     {
-        var accent = ColorTranslator.FromHtml(settings.Accent);
         for (int i = 0; i < modeButtons.Count; i++)
         {
             var (b, get) = modeButtons[i];
             bool other = i == modeButtons.Count - 1;
             var rework = get();
             bool on = other ? rework != null : rework == mode, missing = rework != null && !Reworks.IsDownloaded(rework);
-            string name = rework?.ShortName ?? (other ? "Other reworks" : "Live pp");
-            b.Text = name + (missing ? " ↓" : "") + (other ? " ▾" : "");
-            b.AccessibleName = name + (on ? ", selected" : missing ? ", needs a download" : "");
-            tip.SetToolTip(b, missing ? "Asks before downloading its calculator, the first time" : rework?.Description ?? (other ? null : "osu!'s current pp"));
-            // Outlined, not filled: the filled buttons are the ones to press.
-            var chosen = readable(accent);
-            b.ForeColor = on ? chosen : text;
-            b.Tag = on ? chosen : null;
+            b.Chosen = on;
+            b.Text = rework?.ShortName ?? (other ? "Other reworks" : "Live pp");
+            b.Extra = missing ? "Download" : "";
+            b.Note = rework switch
+            {
+                null => other ? "Proposed changes and old pp" : "The pp osu! gives you today",
+                { Confirmed: true } => "Coming to osu!, not live yet",
+                { Historical: true } => "How pp used to work",
+                _ => "A proposal, not osu!'s pp",
+            };
+            b.NoteColour = on && rework != null ? notLive : muted;
+            b.AccessibleName = b.Text + (on ? ", selected" : missing ? ", needs a download" : "");
+            b.AccessibleDescription = b.Note;
+            tip.SetToolTip(b, missing ? "Asks before downloading its calculator, the first time" : rework?.Description);
             b.Invalidate();
         }
         foreach (ToolStripMenuItem item in otherReworks.Items)
@@ -602,14 +694,6 @@ internal sealed class MainWindow : Form
             item.ShortcutKeyDisplayString = Reworks.IsDownloaded(rework) ? "" : "↓ download";
         }
         compare.Visible = mode != null;
-        modeNote.Text = mode switch
-        {
-            null => "The pp osu! gives you today.",
-            { Confirmed: true } => "⚠ Coming in osu!'s next pp update, not live yet.",
-            { Historical: true } => "⚠ How pp used to work.",
-            _ => "⚠ A proposal, not osu!'s current pp.",
-        };
-        modeNote.ForeColor = mode == null ? muted : notLive;
     }
 
     private async Task<bool> download(Rework rework)
@@ -656,10 +740,9 @@ internal sealed class MainWindow : Form
         }
     }
 
-    private CheckBox compare = null!;
-    private readonly Label modeNote = label("");
-    private Button refreshButton = null!;
-    private readonly Label scoresStatus = new() { AutoSize = true, MaximumSize = new Size(ContentWidth - 130, 0), ForeColor = muted, Anchor = AnchorStyles.Left, Margin = new Padding(6, 0, 0, 0) };
+    private Toggle compare = null!;
+    private PushButton refreshButton = null!;
+    private readonly Label scoresStatus = new TextLabel() { AutoSize = true, MaximumSize = new Size(RowWidth - 130, 0), ForeColor = muted, Anchor = AnchorStyles.Left, Margin = Padding.Empty };
 
     // ---- Helpers
 
@@ -671,179 +754,162 @@ internal sealed class MainWindow : Form
     private void changed(bool publish = true)
     {
         settings.Save();
+        sample.Show(settings);
         if (publish) server.PublishSettings();
     }
 
-    private static void open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    internal static void open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
     /// <summary>The overlay's accent colour marks what's chosen here too, and fills the Copy button and the new version bar.</summary>
     private void paintAccent()
     {
-        var accent = ColorTranslator.FromHtml(settings.Accent);
-        foreach (var (tab, _) in tabs) { tab.Accent = readable(accent); tab.Invalidate(); }
-        updateRow.BackColor = accent;
-        updateLabel.ForeColor = updateNote.ForeColor = onTop(accent);
-        paintButton(updateButton, onTop(accent) == Color.Black ? back : Color.White);
+        Accent = ColorTranslator.FromHtml(settings.Accent);
+        updateRow.BackColor = Accent;
+        updateLabel.ForeColor = updateNote.ForeColor = onTop(Accent);
+        updateButton.Fill = onTop(Accent) == Color.Black ? back : Color.White;
+        sample.Show(settings);
         paintCopy();
-        foreach (var c in checks) c.Invalidate();
-        foreach (var t in tiles) t.Invalidate();
         showMode();
+        Invalidate(true);
     }
 
-    /// <summary>Copy stands out until the overlay is in OBS; after that it's a button like the others.</summary>
+    /// <summary>Copy stands out until an overlay is in OBS; after that it's a button like the others.</summary>
     private void paintCopy()
     {
-        foreach (var b in copyButtons) paintButton(b, seenInObs ? field : ColorTranslator.FromHtml(settings.Accent));
-    }
-
-    private static void paintButton(Button b, Color colour)
-    {
-        b.BackColor = b.FlatAppearance.MouseOverBackColor = b.FlatAppearance.MouseDownBackColor = colour;
-        b.ForeColor = onTop(colour);
-    }
-
-    private static Color onTop(Color colour) => colour.R * 0.299 + colour.G * 0.587 + colour.B * 0.114 > 140 ? Color.Black : Color.White;
-
-    /// <summary>The colour, or a lighter version of it when it's too dark to read as text on a button (4.5:1).</summary>
-    private static Color readable(Color colour)
-    {
-        static double light(Color c)
+        foreach (var b in copyButtons)
         {
-            static double part(int v) => v <= 10 ? v / 3294.6 : Math.Pow((v / 255.0 + 0.055) / 1.055, 2.4);
-            return 0.2126 * part(c.R) + 0.7152 * part(c.G) + 0.0722 * part(c.B) + 0.05;
+            b.Primary = !seenInObs;
+            b.Invalidate();
         }
-        while (light(colour) / light(field) < 4.5)
-            colour = Color.FromArgb(colour.R + (255 - colour.R + 9) / 10, colour.G + (255 - colour.G + 9) / 10, colour.B + (255 - colour.B + 9) / 10);
-        return colour;
-    }
-
-    private static TableLayoutPanel column() => new() { ColumnCount = 1, AutoSize = true, Margin = Padding.Empty };
-
-    private static FlowLayoutPanel row() => new() { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-
-    private static Label heading(string title) => new BoldLabel { Text = title, AutoSize = true, Margin = new Padding(0, 14, 0, 2) };
-
-    private static Label label(string name) => new() { Text = name, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 10, 0) };
-
-    private static Label hint(string words, Color? colour = null) =>
-        new() { Text = words, AutoSize = true, MaximumSize = new Size(ContentWidth, 0), ForeColor = colour ?? muted, Margin = new Padding(0, 6, 0, 0), UseMnemonic = false };
-
-    private static Button button(string name, Action onClick)
-    {
-        var b = new FlatButton { Text = name, AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = field, ForeColor = text, Padding = new Padding(4, 0, 4, 0), Margin = new Padding(0, 1, 6, 0), MinimumSize = new Size(0, 27) };
-        focusBorder(b);
-        b.Click += (_, _) => onClick();
-        return b;
-    }
-
-    private static void focusBorder(Button b)
-    {
-        b.FlatAppearance.BorderColor = line;
-        b.GotFocus += (_, _) => b.FlatAppearance.BorderColor = text;
-        b.LostFocus += (_, _) => b.FlatAppearance.BorderColor = line;
-        // The chosen pp's outline, drawn here because Windows paints every border in its own grey.
-        // Keyboard focus gets a second one inside it.
-        b.Paint += (_, e) =>
-        {
-            if (b.Tag is not Color chosen) return;
-            float px = b.DeviceDpi / 96f;
-            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-            void outline(Color colour, float inset, float thick, float corner)
-            {
-                using var pen = new Pen(colour, thick);
-                using var path = new System.Drawing.Drawing2D.GraphicsPath();
-                path.AddRoundedRectangle(new RectangleF(inset, inset, b.Width - 2 * inset, b.Height - 2 * inset), new SizeF(corner, corner));
-                e.Graphics.DrawPath(pen, path);
-            }
-            // Half the pen's width in, and over Windows' own border.
-            outline(chosen, 1.25f * px, 2.5f * px, 5 * px);
-            if (b is FlatButton { KeyboardFocus: true }) outline(text, 4 * px, px, 3 * px);
-        };
-        // Windows Forms writes a disabled button's name in near black, unreadable on this background.
-        b.Paint += (_, e) =>
-        {
-            if (b.Enabled) return;
-            var inside = Rectangle.Inflate(b.ClientRectangle, -2, -2);
-            using var brush = new SolidBrush(b.BackColor);
-            e.Graphics.FillRectangle(brush, inside);
-            TextRenderer.DrawText(e.Graphics, b.Text, b.Font, inside, muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        };
     }
 
     private static ComboBox list(string name, int width, params string[] items)
     {
-        var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = width, AccessibleName = name, Margin = new Padding(0, 3, 0, 3) };
+        var box = new DropDown { Width = width, AccessibleName = name };
         box.Items.AddRange(items);
         return box;
     }
 
-    private readonly List<CheckBox> checks = [];
+    private AccentCheck check(string name, Func<bool> get, Action<bool> set) => bind(new AccentCheck { Text = name }, get, set);
 
-    private CheckBox check(string name, Func<bool> get, Action<bool> set)
+    private Toggle toggle(string name, Func<bool> get, Action<bool> set) => bind(new Toggle { Text = name, MinimumSize = new Size(RowWidth, 0) }, get, set);
+
+    private T bind<T>(T box, Func<bool> get, Action<bool> set) where T : CheckBox
     {
-        var c = new AccentCheck(() => ColorTranslator.FromHtml(settings.Accent)) { Text = name, Checked = get(), AutoSize = true, Margin = new Padding(0, 3, 0, 3) };
-        checks.Add(c);
-        c.CheckedChanged += (_, _) => { set(c.Checked); changed(); };
-        return c;
+        box.Checked = get();
+        box.CheckedChanged += (_, _) => { set(box.Checked); changed(); };
+        return box;
     }
 
-    private NumericUpDown number(string name, int min, int max, int value, Action<int> set, bool publish = true)
+    private Slider slider(string name, int min, int max, int value, Action<int> set)
     {
-        var n = new NumericUpDown { Minimum = min, Maximum = max, Value = Math.Clamp(value, min, max), Width = 90, AccessibleName = name, Margin = new Padding(0, 3, 0, 3) };
-        n.ValueChanged += (_, _) => { set((int)n.Value); changed(publish); };
-        return n;
+        var s = new Slider { Minimum = min, Maximum = max, Value = Math.Clamp(value, min, max), Size = new Size(260, 26), AccessibleName = name };
+        s.ValueChanged += (_, _) => { set(s.Value); changed(); };
+        return s;
     }
 
-    private static void addRow(TableLayoutPanel table, string name, Control control)
+    /// <summary>A whole number to type. Kept as soon as it's one that works; anything else goes back when leaving the box.</summary>
+    private Field number(string name, int min, int max, Func<int> get, Action<int> set)
     {
-        table.Controls.Add(label(name));
-        table.Controls.Add(control);
+        var f = new Field($"{get()}", name) { Width = 90 };
+        f.Box.MaxLength = $"{max}".Length;
+        f.Box.KeyPress += (_, e) => e.Handled = !char.IsControl(e.KeyChar) && !char.IsAsciiDigit(e.KeyChar);
+        f.Box.TextChanged += (_, _) =>
+        {
+            if (!int.TryParse(f.Box.Text, out int v) || v < min || v > max || v == get()) return;
+            set(v);
+            changed(publish: false);
+        };
+        f.Box.Leave += (_, _) => f.Box.Text = $"{get()}";
+        return f;
     }
 
-    private sealed class FlatButton : Button
+    private readonly Sample sample = new() { Size = new Size(PageWidth, 118), Margin = new Padding(0, 10, 0, 0), AccessibleName = "Example of the look", AccessibleRole = AccessibleRole.Graphic };
+
+    /// <summary>Theme, accent, opacity and font on a small made-up pp card, so they can be picked without OBS or the browser.</summary>
+    private sealed class Sample : Control
     {
-        private bool clicked;
-        /// <summary>Focused without a click, so it needs to show where the keyboard is.</summary>
-        public bool KeyboardFocus => Focused && !clicked;
-        protected override void OnGotFocus(EventArgs e) { clicked = MouseButtons != MouseButtons.None; base.OnGotFocus(e); }
+        private bool track;
+        private int opacity;
+        private string font = "";
+
+        public Sample()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+        }
+
+        public void Show(Settings s)
+        {
+            (track, opacity) = (s.Theme == "track", s.BackgroundOpacity);
+            font = s.Font != "" ? s.Font : track ? "Exo" : "Segoe UI";
+            // The overlay gets Exo from the web, so it's rarely installed here.
+            using (var found = new Font(font, 9)) if (found.Name != font) font = "Segoe UI";
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            float u = DeviceDpi / 96f;
+            g.Clear(behind(this));
+            smooth(g);
+            // Something bright behind the card, as a game would be, so the opacity shows.
+            using (var path = rounded(ClientRectangle, 8 * u))
+            {
+                using var sky = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Color.FromArgb(92, 116, 158), Color.FromArgb(158, 112, 138), 20f);
+                g.FillPath(sky, path);
+            }
+            var card = new RectangleF(75 * u, 14 * u, 320 * u, 90 * u);
+            fillRound(g, card, 10 * u, Color.FromArgb(opacity * 255 / 100, track ? Color.FromArgb(18, 18, 20) : Color.FromArgb(14, 15, 20)));
+            Color quiet = Color.FromArgb(154, 160, 173);
+            using var small = new Font(font, 8.5f, FontStyle.Bold);
+            using var big = new Font(font, 20f, FontStyle.Bold);
+            using var white = new SolidBrush(Color.White);
+            using var grey = new SolidBrush(quiet);
+            using var accent = new SolidBrush(Accent);
+            using var right = new StringFormat { Alignment = StringAlignment.Far };
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+            float l = card.X + 12 * u, r = card.Right - 12 * u;
+            g.DrawString("Artist - Title", small, white, l - 2 * u, card.Y + 8 * u);
+            g.DrawString("HDDT", small, accent, r + 2 * u, card.Y + 8 * u, right);
+            var graph = Enumerable.Range(0, 60).Select(i => new PointF(l + i * (r - l) / 59, card.Y + (39 - 8 * MathF.Sin(i * 0.42f) * MathF.Cos(i * 0.13f)) * u)).ToArray();
+            using (var ahead = new Pen(Color.FromArgb(90, 255, 255, 255), 1.5f * u)) g.DrawCurve(ahead, graph[35..]);
+            using (var played = new Pen(Accent, 1.5f * u)) g.DrawCurve(played, graph[..36]);
+            g.DrawString("451pp", big, white, l - 4 * u, card.Bottom - 38 * u);
+            g.DrawString("if FC 480pp", small, grey, r + 2 * u, card.Bottom - 26 * u, right);
+        }
     }
 
-    /// <summary>A label in the window's font, bold. Follows it when the window moves to a screen with another scaling.</summary>
-    private sealed class BoldLabel : Label
-    {
-        protected override void OnParentChanged(EventArgs e) { base.OnParentChanged(e); follow(); }
-        protected override void OnParentFontChanged(EventArgs e) { base.OnParentFontChanged(e); follow(); }
-        private void follow() { if (Parent != null) Font = new Font(Parent.Font, FontStyle.Bold); }
-    }
-
-    private readonly List<StyleTile> tiles = [];
     private sealed record CardParts(bool Title, bool Graph, bool Pp, bool FcPp, bool Stats);
 
     /// <summary>One style of the pp card, as a small picture to click. Without parts it's the one for choosing them yourself.</summary>
-    private sealed class StyleTile(CardParts? parts, Func<Color> accent) : RadioButton
+    private sealed class StyleTile(CardParts? parts) : RadioButton
     {
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             float u = DeviceDpi / 96f;
             bool hover = ClientRectangle.Contains(PointToClient(MousePosition));
-            g.Clear(hover || Checked ? ControlPaint.Light(field, 0.1f) : field);
-            var colour = readable(accent());
+            g.Clear(behind(this));
+            smooth(g);
+            fillRound(g, ClientRectangle, 6 * u, hover || Checked ? field : mix(panel, field, 0.35f));
+            var colour = readable(Accent);
+            float left = (Width / u - 134) / 2; // the pictures are drawn 134 wide
             using var small = new Font(Font.FontFamily, 7f, FontStyle.Bold);
             using var big = new Font(Font.FontFamily, 11f, FontStyle.Bold);
             using var quiet = new SolidBrush(muted);
-            void words(string s, Font font, Color c, float x, float y) => TextRenderer.DrawText(g, s, font, new Point((int)(x * u), (int)(y * u)), c, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-            void line(float x, float y, float w) => g.FillRectangle(quiet, x * u, y * u, w * u, 2 * u);
-            void card(float x, float y, float w, float h) { using var fill = new SolidBrush(back); g.FillRectangle(fill, x * u, y * u, w * u, h * u); }
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            void words(string s, Font font, Color c, float x, float y) => TextRenderer.DrawText(g, s, font, new Point((int)((x + left) * u), (int)(y * u)), c, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            void bar(float x, float y, float w) => g.FillRectangle(quiet, (x + left) * u, y * u, w * u, 2 * u);
+            void card(float x, float y, float w, float h) => fillRound(g, new RectangleF((x + left) * u, y * u, w * u, h * u), 4 * u, back);
             if (parts == null)
             {
                 for (int i = 0; i < 3; i++)
                 {
                     using var edge = new Pen(i == 1 ? muted : colour, 1.4f * u);
-                    g.DrawRectangle(edge, 42 * u, (10 + i * 13) * u, 8 * u, 8 * u);
-                    line(56, 13 + i * 13, i == 1 ? 24 : 34);
+                    g.DrawRectangle(edge, (42 + left) * u, (10 + i * 13) * u, 8 * u, 8 * u);
+                    bar(56, 13 + i * 13, i == 1 ? 24 : 34);
                 }
             }
             else if (!parts.Stats)
@@ -858,95 +924,23 @@ internal sealed class MainWindow : Form
                 int h = parts.Graph ? 44 : parts.Title ? 31 : 22, y = 6 + (44 - h) / 2;
                 card(15, y, 104, h);
                 y += 5;
-                if (parts.Title) { line(21, y, 52); y += 7; }
+                if (parts.Title) { bar(21, y, 52); y += 7; }
                 if (parts.Graph)
                 {
                     using var pen = new Pen(colour, 1.4f * u);
-                    g.DrawCurve(pen, Enumerable.Range(0, 24).Select(i => new PointF((21 + i * 4) * u, (y + 6 - 5 * MathF.Sin(i * 0.9f) * MathF.Cos(i * 0.31f)) * u)).ToArray());
+                    g.DrawCurve(pen, Enumerable.Range(0, 24).Select(i => new PointF((21 + left + i * 4) * u, (y + 6 - 5 * MathF.Sin(i * 0.9f) * MathF.Cos(i * 0.31f)) * u)).ToArray());
                     y += 15;
                 }
                 words("451pp", small, text, 21, y);
-                line(78, y + 2, 35);
-                line(66, y + 8, 47);
+                bar(78, y + 2, 35);
+                bar(66, y + 8, 47);
             }
             TextRenderer.DrawText(g, Text, Font, new Rectangle(0, (int)(54 * u), Width, (int)(20 * u)), Checked ? colour : text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-            if (Checked || hover || Focused && ShowFocusCues)
-            {
-                int thick = Checked ? (int)MathF.Round(2 * u) : 1;
-                ControlPaint.DrawBorder(g, ClientRectangle, Checked ? colour : muted, thick, ButtonBorderStyle.Solid, Checked ? colour : muted, thick, ButtonBorderStyle.Solid, Checked ? colour : muted, thick, ButtonBorderStyle.Solid, Checked ? colour : muted, thick, ButtonBorderStyle.Solid);
-            }
-            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4), text, field);
+            bool focus = Focused && ShowFocusCues;
+            if (Checked || hover || focus) drawRound(g, ClientRectangle, 6 * u, focus ? text : Checked ? colour : line, (Checked || focus ? 2 : 1) * u);
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Invalidate(); }
     }
 
-    /// <summary>A checkbox in the accent colour, like the rest of the window; Windows always draws its own in blue.</summary>
-    private sealed class AccentCheck(Func<Color> accent) : CheckBox
-    {
-        public override Size GetPreferredSize(Size proposed)
-        {
-            var size = TextRenderer.MeasureText(Text, Font);
-            return new Size(size.Width + LogicalToDeviceUnits(18), size.Height + LogicalToDeviceUnits(4));
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.Clear(Parent?.BackColor ?? back);
-            int side = LogicalToDeviceUnits(13);
-            var box = new Rectangle(0, (Height - side) / 2, side, side);
-            bool hover = ClientRectangle.Contains(PointToClient(MousePosition));
-            using var fill = new SolidBrush(Checked ? accent() : field);
-            using var edge = new Pen(Checked ? accent() : hover ? text : muted);
-            g.FillRectangle(fill, box);
-            g.DrawRectangle(edge, box);
-            if (Checked)
-            {
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using var tick = new Pen(onTop(accent()), side / 7f);
-                PointF at(float x, float y) => new(box.X + side * x, box.Y + side * y);
-                g.DrawLines(tick, [at(0.22f, 0.52f), at(0.43f, 0.73f), at(0.8f, 0.28f)]);
-            }
-            var words = new Rectangle(LogicalToDeviceUnits(18), 0, Width - LogicalToDeviceUnits(18), Height);
-            TextRenderer.DrawText(g, Text, Font, words, text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, words, text, back);
-        }
-    }
-
-    /// <summary>A tab header: a radio button, so Tab reaches the open tab and the arrow keys switch.</summary>
-    private sealed class TabButton : RadioButton
-    {
-        public Color Accent;
-
-        public TabButton()
-        {
-            AutoSize = true;
-            Margin = new Padding(0, 0, 4, 0);
-            AccessibleRole = AccessibleRole.PageTab;
-            Cursor = Cursors.Hand;
-        }
-
-        public override Size GetPreferredSize(Size proposed)
-        {
-            var size = TextRenderer.MeasureText(Text, Font);
-            return new Size(size.Width + LogicalToDeviceUnits(20), size.Height + LogicalToDeviceUnits(14));
-        }
-
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Invalidate(); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Invalidate(); }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            bool hover = ClientRectangle.Contains(PointToClient(MousePosition));
-            g.Clear(back);
-            TextRenderer.DrawText(g, Text, Font, ClientRectangle, Checked || hover ? text : muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            int bar = LogicalToDeviceUnits(Checked ? 3 : 1);
-            using var brush = new SolidBrush(Checked ? Accent : line);
-            g.FillRectangle(brush, 0, Height - bar, Width, bar);
-            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -2, -4), text, back);
-        }
-    }
 }

@@ -110,7 +110,7 @@ const results = (() => {
 
   // The map's leaderboard around this play, as copies of the layout's own rows: those are hidden here, and can have other colours.
   function showStanding(l) {
-    const { list, mine } = standing, any = map.beatmapId === board.beatmapId && board.scores.length > 0;
+    const { list, mine } = standing, any = map.beatmapId === board.beatmapId && (board.scores.length > 0 || !!board.mods);
     q('.standing').style.display = any ? '' : 'none';
     if (!any) return;
     setText(q('.standing h2 span'), $('caption').textContent);
