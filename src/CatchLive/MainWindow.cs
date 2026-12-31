@@ -19,11 +19,13 @@ internal sealed class MainWindow : Form
     private readonly Panel pageHost = new() { Margin = new Padding(0, 6, 0, 0) };
     private readonly List<(TabButton Button, TableLayoutPanel Page)> tabs = [];
     private readonly ToolTip tip = new();
+    private readonly PpWindow ppWindow;
 
     public MainWindow(Server server, Settings settings)
     {
         this.server = server;
         this.settings = settings;
+        ppWindow = new PpWindow(server, settings);
         Text = "osu!catch Live PP";
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -63,7 +65,9 @@ internal sealed class MainWindow : Form
         refreshStatus();
         ResumeLayout();
 
-        server.Changed += () => ui(refreshStatus);
+        server.Changed += () => ui(() => { refreshStatus(); ppWindow.Apply(); refreshCovered(); });
+        ppWindow.LocationChanged += (_, _) => refreshCovered();
+        server.NowChanged += () => ui(ppWindow.Apply);
         server.Leaderboard.StatusChanged += () => ui(refreshScores);
         // Keeps "Updated 1 min ago" true while the window is open.
         var clock = new System.Windows.Forms.Timer { Interval = 5000, Enabled = true };
@@ -81,12 +85,25 @@ internal sealed class MainWindow : Form
             // The server started before this window could listen.
             refreshStatus();
             refreshScores();
+            ppWindow.Apply();
+            refreshCovered();
             fit();
             await checkForUpdate();
         };
     }
 
     // ---- The tabs
+
+    private readonly Label covered = hint("", wait, RowWidth);
+
+    /// <summary>Says so when osu!'s fullscreen covers the pp window, and what to do about it.</summary>
+    private void refreshCovered()
+    {
+        covered.Text = !ppWindow.Covered ? "" :
+            "osu! is set to fullscreen, which covers this window. In osu!, open Options, Graphics, untick Fullscreen mode and pick your screen's own resolution."
+            + (Screen.AllScreens.Length < 2 ? "" : settings.PpWindowLocked ? " Or unlock it and drag it to another monitor." : " Or drag it to another monitor.");
+        covered.Visible = covered.Text != "";
+    }
 
     private TableLayoutPanel cardPage()
     {
@@ -139,6 +156,15 @@ internal sealed class MainWindow : Form
         var group = new Group { Margin = Padding.Empty };
         group.Add(setting("Size", null, slider("Size in percent", 50, 300, settings.ScalePercent, v => settings.ScalePercent = v)));
         page.Controls.Add(group);
+
+        page.Controls.Add(heading("On your own screen"));
+        var own = new Group { Margin = Padding.Empty };
+        own.Add(toggle("Show pp on top of osu!", () => settings.PpWindow, v => settings.PpWindow = v));
+        own.Add(hint("Drag it where you want it.", width: RowWidth), join: true);
+        own.Add(covered, join: true);
+        own.Add(toggle("Lock it, so clicks go through to osu!", () => settings.PpWindowLocked, v => settings.PpWindowLocked = v));
+        own.Add(setting("Size", null, slider("Pp window size in percent", 50, 300, settings.PpWindowScale, v => settings.PpWindowScale = v)));
+        page.Controls.Add(own);
         return page;
     }
 
@@ -753,6 +779,8 @@ internal sealed class MainWindow : Form
     {
         settings.Save();
         sample.Show(settings);
+        ppWindow.Apply();
+        refreshCovered();
         if (publish) server.PublishSettings();
     }
 
@@ -841,9 +869,7 @@ internal sealed class MainWindow : Form
         public void Show(Settings s)
         {
             (track, opacity) = (s.Theme == "track", s.BackgroundOpacity);
-            font = s.Font != "" ? s.Font : track ? "Exo" : "Segoe UI";
-            // The overlay gets Exo from the web, so it's rarely installed here.
-            using (var found = new Font(font, 9)) if (found.Name != font) font = "Segoe UI";
+            font = Fonts.Overlay(s);
             Invalidate();
         }
 

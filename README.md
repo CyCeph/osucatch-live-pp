@@ -9,6 +9,7 @@
 - **SS pp in song select**: scroll through maps and see what each one gives for an SS, in the pp you picked
 - **A difficulty graph** of the map that fills in as you play
 - **Stars, accuracy, misses and combo**, updated live
+- **A small pp window** on top of osu!, to see it yourself without OBS
 - **A live leaderboard layout** for videos and streams: your play climbs the map's top 100 as you go
 
 Free and open source, for Windows, osu!stable and osu!lazer. It only reads osu!'s memory, like tosu does, and never changes the game.
@@ -50,6 +51,12 @@ Copy its URL from the app's **Leaderboard** tab (`http://localhost:24051/leaderb
 osu! only gives out the top 100 scores of a map, so below that it says "Outside the top 100". A "~" before someone's pp means osu! hasn't worked it out yet and the app did; "-" means osu! gives that score no pp.
 
 **Loved and unranked maps** give no pp. The overlay still works it out, and labels it "if ranked"; the leaderboard then always sorts by score.
+
+## See the pp yourself
+
+Turn on **Show pp on top of osu!** (PP card tab) for the pp card in a window of its own. It follows the **Style** you pick there and has its own size. Drag it where you want it, then turn on **Lock it** so clicks go through to osu!. While it's locked, it hides when osu! is closed.
+
+osu!stable's fullscreen covers every other window. To see it on the same monitor, untick **Fullscreen mode** in osu!'s Options, Graphics, and pick your screen's own resolution. Or drag it to another monitor and keep playing in fullscreen.
 
 ## Is the pp right?
 

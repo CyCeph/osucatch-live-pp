@@ -20,6 +20,14 @@ internal static class Fonts
         return [.. names];
     }
 
+    /// <summary>The overlays' font, for drawing in the app. They get Exo from the web, so it's rarely installed here.</summary>
+    public static string Overlay(Settings s)
+    {
+        string font = s.Font != "" ? s.Font : s.Theme == "track" ? "Exo" : "Segoe UI";
+        using var found = new Font(font, 9);
+        return found.Name == font ? font : "Segoe UI";
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct LogFont
     {

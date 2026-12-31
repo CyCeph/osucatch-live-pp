@@ -16,6 +16,10 @@ internal sealed class OsuReader : IDisposable
     private int stablePid, lazerPid;
     private long lastLook;
     private bool useLazer;
+    private (string File, DateTime Saved, bool Fullscreen) display = ("", default, false);
+
+    /// <summary>osu!stable's window while osu! is set to fullscreen, which covers every other window. Otherwise 0; lazer's fullscreen doesn't.</summary>
+    public nint FullscreenWindow { get; private set; }
 
     public string LocalPlayer => useLazer ? lazer.LocalPlayer : stable.LocalPlayer;
 
@@ -45,7 +49,36 @@ internal sealed class OsuReader : IDisposable
                 else foundStable = p.Id;
             }
         (stablePid, lazerPid) = (foundStable, foundLazer);
+        FullscreenWindow = findFullscreen();
     }
+
+    /// <summary>From osu!'s settings file, which osu! also saves while it runs. Only read again when it's a new one.</summary>
+    private nint findFullscreen()
+    {
+        try
+        {
+            using var p = process(stablePid);
+            if (p == null) return 0;
+            if (display.File == "" || !File.Exists(display.File))
+            {
+                var folder = new DirectoryInfo(Path.GetDirectoryName(p.MainModule!.FileName)!);
+                // One for each Windows user; the last one saved is the one in use.
+                display = (folder.GetFiles("osu!.*.cfg").MaxBy(f => f.LastWriteTimeUtc)?.FullName ?? "", default, false);
+                if (display.File == "") return 0;
+            }
+            var saved = File.GetLastWriteTimeUtc(display.File);
+            if (saved != display.Saved)
+            {
+                using var text = new StreamReader(new FileStream(display.File, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+                display = (display.File, saved, IsFullscreen(text.ReadToEnd()));
+            }
+            return display.Fullscreen ? p.MainWindowHandle : 0;
+        }
+        catch { return 0; } // osu! is closing, saving the file, or not readable
+    }
+
+    internal static bool IsFullscreen(string config) =>
+        config.Split('\n').Any(line => line.Split('=', 2) is [var name, var value] && name.Trim() == "Fullscreen" && value.Trim() == "1");
 
     private static bool isLazer(Process p)
     {

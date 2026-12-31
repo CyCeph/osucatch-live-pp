@@ -21,6 +21,12 @@ internal sealed class Server(Settings settings)
 {
     /// <summary>Raised when anything the window shows about the connection changes: the properties below.</summary>
     public event Action? Changed;
+    /// <summary>The pp window's numbers changed: <see cref="Now"/>.</summary>
+    public event Action? NowChanged;
+    /// <summary>Null without a map to show pp for.</summary>
+    public PpNow? Now { get; private set; }
+    /// <summary>osu!'s window while it's in a fullscreen that covers the pp window, or 0.</summary>
+    public nint FullscreenOsu { get; private set; }
     /// <summary>The layout editor moved something: the new layout, and which parts show.</summary>
     public event Action<LayoutMessage>? LayoutEdited;
     private volatile string? osuFile; // the selected map
@@ -212,6 +218,13 @@ internal sealed class Server(Settings settings)
         Changed?.Invoke();
     }
 
+    private void setNow(PpNow? now)
+    {
+        if (now == Now) return;
+        Now = now;
+        NowChanged?.Invoke();
+    }
+
     private void setProblem(string? problem)
     {
         if (problem == Problem) return;
@@ -245,7 +258,8 @@ internal sealed class Server(Settings settings)
         MapPp? map = null;
         ReworkMap? reworkMap = null;
         bool? wasConnected = null;
-        bool played = false, replay = false, unknownMods = false;
+        bool played = false, replay = false, unknownMods = false, reworkFailed = false;
+        PpMap? card = null; // the map, for the pp window
         string content = ""; // the loaded map's .osu file
         int mapId = 0;
         // The rows get the same pp as everything else. Which scores and calculator the board was last made for, and the work going on.
@@ -267,10 +281,18 @@ internal sealed class Server(Settings settings)
             try { state = reader.Read(); }
             catch { reader.Dispose(); state = null; }
 
+            nint fullscreen = state == null ? 0 : reader.FullscreenWindow;
+            if (fullscreen != FullscreenOsu)
+            {
+                FullscreenOsu = fullscreen;
+                Changed?.Invoke();
+            }
+
             if (state == null)
             {
                 if (wasConnected != false) publishLive(new { type = "live", connected = false });
                 wasConnected = false;
+                setNow(null);
                 setSetup(false, false);
                 return;
             }
@@ -326,7 +348,12 @@ internal sealed class Server(Settings settings)
                 {
                     (map, reworkMap, string? reworkError, content) = loading.Result;
                     mapId = state.BeatmapId;
-                    publishMap(map, reworkMap, reworkError != null, mods, state.BeatmapId);
+                    reworkFailed = reworkError != null;
+                    // Lazer lets players choose the speed; it's shown when it isn't the mod's usual one.
+                    double rate = osu.Game.Utils.ModUtils.CalculateRateWithMods(map.Mods), usual = modKey.Contains("DT") ? 1.5 : modKey.Contains("HT") ? 0.75 : 1;
+                    card = new PpMap($"{map.Artist} - {map.Title} ", $"[{map.Version}]", (modKey == "NM" ? "" : modKey) + (Math.Abs(rate - usual) > 0.001 ? $" {rate:0.##}x" : ""),
+                        map.Strains, map.FirstObjectTime, map.SectionMs);
+                    publishMap(map, reworkMap, reworkFailed, mods, state.BeatmapId);
                     Map = new MapLine(map.Artist, map.Title, map.Version, modKey == "NM" ? "" : "+" + modKey, reworkMap?.Stars ?? map.Full.StarRating);
                     MapProblem = reworkError != null ? $"The rework can't calculate this map ({reworkError}); showing live pp." : null;
                 }
@@ -335,6 +362,7 @@ internal sealed class Server(Settings settings)
                     MapProblem = $"Can't calculate this map: {loading.Exception?.InnerException?.Message}";
                     map = null;
                     reworkMap = null;
+                    setNow(null);
                 }
                 loading = null;
                 Changed?.Invoke();
@@ -350,6 +378,12 @@ internal sealed class Server(Settings settings)
             played = playing;
             if (!results) replay = state.Replay; // the results screen keeps what the play was
             var live = playing ? (reworkMap != null ? reworkMap.Update(hits!.Value) : map.Update(hits!.Value)) : null;
+            // The same labels as on the pp card, so these numbers can't pass for real pp either.
+            string label = reworkMap?.Calculator.Rework is { } r ? $"{r.Kind}: {r.ShortName}" : reworkFailed ? "rework failed, live pp" : "";
+            if (noPp) label = label == "" ? "if ranked" : $"if ranked, {label}";
+            setNow(new PpNow(playing, rounded(live?.Pp ?? 0), rounded(live?.FcPp ?? reworkMap?.SsPp ?? map.SsPp), label, card!, state.PlayTime,
+                $"{(live is { Stars: > 0 } ? live.Stars : reworkMap?.Stars ?? map.Full.StarRating):F2}", $"{(live?.Accuracy ?? 1) * 100:F2}",
+                playing ? hits!.Value.Misses : 0, results ? hits!.Value.MaxCombo : playing ? state.Combo : 0));
             // Compare mode: live pp next to the rework's, so the overlay can show the difference.
             bool compare = reworkMap != null && settings.CompareLive;
             // The results screen's top plays are osu!'s own pp, so the play goes among them with that.
@@ -386,6 +420,8 @@ internal sealed class Server(Settings settings)
                 rankPp = live?.Pp ?? 0, // what the leaderboard places the play by
             });
         }
+
+        static int rounded(double pp) => (int)Math.Round(pp, MidpointRounding.AwayFromZero);
 
         // Lazer counts score up to about a million. The leaderboard has osu!'s classic scores, so this is osu!'s own conversion to those.
         static long classic(int score, MapPp map) => new osu.Game.Scoring.ScoreInfo(ruleset: new osu.Game.Rulesets.Catch.CatchRuleset().RulesetInfo)

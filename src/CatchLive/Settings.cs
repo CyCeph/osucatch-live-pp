@@ -66,6 +66,15 @@ public sealed class Settings
     public int ScalePercent { get; set; } = 100;
     public int BackgroundOpacity { get; set; } = 78;
 
+    /// <summary>The pp in a small window on top of osu!, on the player's own screen.</summary>
+    public bool PpWindow { get; set; }
+    /// <summary>Clicks go through the pp window, and it can't be dragged.</summary>
+    public bool PpWindowLocked { get; set; }
+    public int PpWindowScale { get; set; } = 100;
+    /// <summary>Where the pp window was dragged to, in screen pixels.</summary>
+    public int? PpWindowX { get; set; }
+    public int? PpWindowY { get; set; }
+
     /// <summary>Theme ids, names shown in the window, and the accent and opacity each starts with.</summary>
     public static readonly (string Id, string Name, string Accent, int Opacity)[] Themes =
     [
