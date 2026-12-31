@@ -1,81 +1,67 @@
-# Your own osu! key, for leaderboards with the mods you pick
+# Getting your own osu! key
 
-With your own osu! key, the leaderboard in osu!catch Live PP can show only the scores with certain mods, for example only HDHR. It's free, takes about two minutes, and you only do it once.
-
-You don't need a key for anything else. Without one, the leaderboard shows all mods, as always.
+You need this if you want the leaderboard to show only certain mods, like the HDHR top 100. It's free, takes about two minutes, and you only do it once. Everything else in the app works without it.
 
 > [!IMPORTANT]
-> **Streaming or recording?** Do this off stream, or keep your browser off screen. osu! shows your Client Secret on the page, and that one is private, like a password.
+> If you're live or recording, keep your browser off screen while you do this. osu! will show you a Client Secret, and you should treat it like a password.
 
-## 1. Open osu!'s website
+## 1. Make the key
 
-1. In the app, open the **Leaderboard** tab and click **Add osu! key**.
-2. Click **Open osu!'s website**. Your account settings open in your browser. Log in if osu! asks, and then click the button again.
-3. Find **OAuth** on that page. It's near the bottom, with a part called **own clients**.
+1. In the app, go to the **Leaderboard** tab and click **Add osu! key**, then **Open osu!'s website**. If you have to log in first, click the button again afterwards.
+2. You're now in your osu! account settings. Look for **OAuth**, close to the bottom, and click **New OAuth Application**.
+3. For **Application Name**, type `Live PP`, or whatever you'll recognise later. Leave **Application Callback URLs** empty.
+4. Click **Register application**. osu! might ask for a code from your email or authenticator app.
 
-If the button doesn't work, go to <https://osu.ppy.sh/home/account/edit#oauth> yourself.
+If the button in the app doesn't open anything, here's the page: <https://osu.ppy.sh/home/account/edit#oauth>
 
-## 2. Make the key
+If you've made one of these before for something else, make a new one anyway. Then you can delete it later without breaking the other thing.
 
-1. Click **New OAuth Application**. Already have some there? Make a new one anyway, so you can delete it later without breaking anything else.
-2. Fill in the form:
-   - **Application Name**: `Live PP`, or anything you like. Only you need to recognise it.
-   - **Application Callback URLs**: leave it empty.
-3. Click **Register application**.
+## 2. Put it in the app
 
-osu! may ask you to confirm it's you, with a code it sends by email or from your authenticator app.
+osu! now shows a **Client ID**, which is a number, and a **Client Secret**, which is a long mess of letters and numbers. Don't close that page yet, because you only get to see the secret once.
 
-## 3. Copy it into the app
+Copy both into the app and click **Test and save**. The secret shows up as dots. If the window closes, the key works.
 
-osu! now shows a **Client ID** (a number) and a **Client Secret** (a long row of letters and numbers). Keep that page open until you're done: osu! shows the secret only this once.
+## 3. Pick your mods
 
-1. Copy the **Client ID** into the same box in the app.
-2. Copy the **Client Secret** into the box under it. It shows as dots, so nobody can read it off your screen.
-3. Click **Test and save**. The app tries the key with osu!, and the window closes when it works.
+On the **Leaderboard** tab, next to **Scores**, you can choose:
 
-## 4. Pick the mods
+- **All mods**: the normal leaderboard, with everyone's best score.
+- **Same mods as my play**: if you play HDHR, you see HDHR scores. It also follows the mods you pick in song select, and the replay's mods when you watch one.
+- **Only these mods**: always the mods you tick. Tick none to see scores without mods.
 
-On the **Leaderboard** tab, next to **Scores**:
+You get the real top 100 for those mods, including scores that aren't in the normal top 100.
 
-| Choice | What the leaderboard shows |
-|---|---|
-| **All mods** | Everyone's best score, whatever the mods. The normal leaderboard. |
-| **Same mods as my play** | Playing HDHR? Only HDHR scores. In song select it follows the mods you've picked there, and in a replay the replay's mods. |
-| **Only these mods** | Always the mods you tick, whatever you play. Tick none for scores without mods. |
+The mods have to match exactly, so HR won't show HDHR scores. NC counts as DT, and lazer scores with a custom speed are mixed in with the normal DT ones.
 
-The line above the scores says which mods they are, for example "Top 100 HDHR by score". You get the real top 100 for those mods, not only the ones that made it into the normal top 100.
+## Is this safe?
 
-- **Mods have to match exactly.** HR doesn't include HDHR.
-- **NC counts as DT**, and lazer's custom speeds are in the same list as normal DT.
+The key can only read things that are already public on osu!. Nobody can use it to log in as you, change your account or submit scores.
 
-## Is it safe?
+The app saves it encrypted on your PC and only sends it to osu!. Still, don't give your Client Secret to anyone, even if they're helping you with a problem.
 
-- The key can only read what's already public on osu!. It can't log in as you, change your account or send scores.
-- The app saves it encrypted on your PC, for your Windows user only, and never sends it to anyone but osu!.
-- **Never share your Client Secret**, not even when asking for help.
+If someone did see it, go back to the OAuth page, click **Edit** next to Live PP, then **Reset client secret**. The old one stops working right away. Put the new one in the app with **Change osu! key**.
 
-**Someone saw your secret?** On osu!'s website, click **Edit** next to Live PP, then **Reset client secret**. The old one stops working right away. Copy the new one into the app with **Change osu! key**.
+To get rid of the key, click **Change osu! key** and then **Remove key** in the app, and **Delete** next to Live PP on osu!'s website.
 
-**Don't want it anymore?** In the app, click **Change osu! key**, then **Remove key**. On osu!'s website, click **Delete** next to Live PP.
-
-## Something's not working
+## If something goes wrong
 
 **"osu! doesn't know this ID and secret."**
-Copy both again, without spaces before or after. Check that they're from the same application, and that the number is in the Client ID box.
+Copy both again and make sure you got all of it. Both have to come from the same application, and the number goes in the Client ID box.
 
-**I closed the page before copying the secret.**
-Click **Edit** next to Live PP on osu!'s website, then **Reset client secret**. That gives you a new one.
+**I closed the page before copying the secret**
+Click **Edit** next to Live PP on the OAuth page, then **Reset client secret** to get a new one.
 
 **"osu! doesn't accept your key anymore."**
-The secret was reset, or the application was deleted on osu!'s website. Click **Change osu! key** and fill in the new one.
+The secret was reset or the application was deleted on osu!'s website. Click **Change osu! key** and put in the new one.
 
-**osu! says "Exceeded maximum number of allowed OAuth applications".**
-Delete one you no longer use. If you need them all, you can use one of them here: you'll need its secret. Resetting that secret stops it from working everywhere else you use it, until you fill in the new one there too.
+**"Exceeded maximum number of allowed OAuth applications"**
+This one comes from osu!'s website. Delete an application you don't use. If you use all of them, you can put the ID and secret of one of them in this app instead. If you no longer have its secret you'll have to reset it, and then you also need to change it everywhere else you use it.
 
 **"Nobody has a score with ... here yet."**
-That's a real answer: no scores on this map have exactly those mods. Pick **All mods** to see everyone.
+Nobody has played this map with exactly those mods. Pick **All mods** to see everyone.
 
 **"osu! is busy."**
-osu! got too many requests. The app tries again by itself.
+osu! got too many requests. If you see this on the leaderboard, the app tries again by itself. If you see it while saving your key, wait half a minute and click **Test and save** again.
 
-**Still stuck?** [Open an issue](https://github.com/CyCeph/osucatch-live-pp/issues) and say what the app window shows. Don't include your Client Secret, or a picture of it.
+If you're still stuck, [open an issue](https://github.com/CyCeph/osucatch-live-pp/issues) and tell me what the app says. Just don't include your Client Secret, or a screenshot with it.
