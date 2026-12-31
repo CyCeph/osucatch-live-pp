@@ -22,7 +22,7 @@ New to OBS overlays? The [step-by-step setup guide](docs/setup.md) walks through
 2. **Run** `osucatch-live-pp.exe`. osu! can be open or closed; the window says "Connected to osu!" once it finds the game. Keep it running while you stream.
 3. **Add it to OBS**: Sources, +, Browser. Paste the URL from the app's **PP card** tab (`http://localhost:24051/`) and set Width 470, Height 200. Streamlabs and other streaming apps work the same way, with their own browser source.
 
-<img src="docs/window.png" alt="The app window. On the left: connected to osu!, the selected map, and the choice of pp. On the right the PP card tab: the OBS link, the card styles, and size. Leaderboard and Settings are the other tabs." width="720">
+<img src="docs/window.png" alt="The app window. On the left: connected to osu!, the selected map, and the choice of pp. On the right the PP card tab: the OBS link, the card styles, size, and the window on top of osu!. Leaderboard and Settings are the other tabs." width="720">
 
 That's it. Play a catch map and the overlay fills in. To set it up without playing, click **Preview** in the app: it plays a pretend run over the map you have selected.
 
